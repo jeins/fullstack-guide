@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Materialized View dan Batch Processing</title>
+  <desc id="desc">Source of truth mengalir melalui event log atau batch rebuild menuju read model versioned, cache, dan API.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8z" fill="#94a3b8"/></marker>
+  </defs>
+  <rect width="900" height="470" fill="#0b1322"/>
+  <text x="450" y="48" text-anchor="middle" font-family="system-ui" fill="#e8eef8" font-size="22" font-weight="700">Derived state harus replayable dan rebuildable</text>
+  <g fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M190 160H265"/><path d="M405 160H480"/><path d="M620 160H695"/>
+    <path d="M335 205V295H480"/><path d="M620 335H695"/>
+  </g>
+  <g font-family="system-ui" text-anchor="middle" fill="#172033">
+    <rect x="40" y="120" width="150" height="80" rx="16" fill="#bfdbfe" stroke="#60a5fa"/><text x="115" y="153" font-size="16" font-weight="700">Source of Truth</text><text x="115" y="178" font-size="12">authoritative data</text>
+    <rect x="265" y="120" width="140" height="80" rx="16" fill="#fde68a" stroke="#f59e0b"/><text x="335" y="153" font-size="16" font-weight="700">Event Log</text><text x="335" y="178" font-size="12">CDC + checkpoint</text>
+    <rect x="480" y="120" width="140" height="80" rx="16" fill="#c7d2fe" stroke="#818cf8"/><text x="550" y="153" font-size="16" font-weight="700">Projection</text><text x="550" y="178" font-size="12">idempotent update</text>
+    <rect x="695" y="120" width="165" height="80" rx="16" fill="#99f6e4" stroke="#2dd4bf"/><text x="777" y="153" font-size="16" font-weight="700">Read Model v7</text><text x="777" y="178" font-size="12">freshness tracked</text>
+    <rect x="265" y="295" width="140" height="80" rx="16" fill="#fecaca" stroke="#f87171"/><text x="335" y="328" font-size="16" font-weight="700">Batch Rebuild</text><text x="335" y="353" font-size="12">backfill + reconcile</text>
+    <rect x="480" y="295" width="140" height="80" rx="16" fill="#ddd6fe" stroke="#a78bfa"/><text x="550" y="328" font-size="16" font-weight="700">Read Model v8</text><text x="550" y="353" font-size="12">validate then swap</text>
+    <rect x="695" y="295" width="165" height="80" rx="16" fill="#bbf7d0" stroke="#4ade80"/><text x="777" y="328" font-size="16" font-weight="700">Cache + API</text><text x="777" y="353" font-size="12">predictable reads</text>
+  </g>
+  <text x="450" y="425" text-anchor="middle" font-family="system-ui" fill="#a3adbd" font-size="13">Incremental path menjaga freshness; versioned rebuild memperbaiki drift tanpa partial overwrite</text>
+</svg>

@@ -13,12 +13,19 @@ import {
   Rocket,
   BrainCircuit,
   Coffee,
+  Atom,
+  CloudCog,
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
 import { coreSystemDesignConcepts } from './coreSystemDesignConcepts';
 import { coreSystemDesignDiagrams } from './coreSystemDesignDiagrams';
 import { JavaContent, JavaSidebar, useJavaGuide } from './java/JavaGuide';
+import { ReactContent, ReactSidebar, useReactGuide } from './react/ReactGuide';
+import { AwsContent, AwsSidebar, useAwsGuide } from './aws/AwsGuide';
+import { springSecurityConcepts } from './security/springSecurityConcepts';
+import { securityDiagrams } from './security/securityDiagrams';
+import { systemDesignDiagrams } from './systemDesignDiagrams';
 
 const learningSections = [
   {
@@ -31,7 +38,7 @@ const learningSections = [
   {
     id: 'security',
     title: 'Security & Access',
-    description: 'Authentication, authorization, token, dan delegated access untuk sistem modern.',
+    description: 'Authentication, authorization, token, Spring Security, dan production hardening untuk backend modern.',
     icon: ShieldCheck,
     accent: 'violet',
   },
@@ -75,6 +82,20 @@ const learningSections = [
     title: 'Java',
     description: 'Kurikulum Java 21 lengkap: fundamentals, concurrency, design patterns, JVM, security, dan persistence.',
     icon: Coffee,
+    accent: 'amber',
+  },
+  {
+    id: 'react',
+    title: 'React',
+    description: 'Kumpulan Q&A React, modern React 18/19, ecosystem, testing, state management, dan latihan kode.',
+    icon: Atom,
+    accent: 'blue',
+  },
+  {
+    id: 'aws',
+    title: 'AWS SAA-C03',
+    description: 'Kurikulum persiapan AWS Solutions Architect Associate dengan mode lengkap, cepat, diagram, dan quiz.',
+    icon: CloudCog,
     accent: 'amber',
   },
 ];
@@ -1217,69 +1238,103 @@ Timeline entry example:
   },
   {
     id: '35',
-    title: 'Chat System',
+    title: 'Chat / WhatsApp-like System',
     category: 'SYSTEM DESIGN',
     section: 'system-design',
     tag: 'realtime',
-    shortDesc: 'Mendesain chat 1:1 atau group yang terasa realtime, tahan koneksi putus, dan tetap menjaga ordering, unread state, serta delivery semantics yang masuk akal.',
-    detail: `Chat system menguji banyak aspek distributed systems sekaligus: persistent connection, message delivery, ordering, fanout, storage, offline sync, presence, dan unread state. Pertanyaan interview biasanya dimulai dari chat 1:1, lalu melebar ke group chat, multi-device sync, attachments, typing indicator, dan read receipt. Kuncinya adalah membedakan jalur realtime dari jalur persistence. Pesan tidak boleh hilang hanya karena koneksi WebSocket salah satu device sedang putus.
+    shortDesc: 'Mendesain messaging skala besar dengan WebSocket stateful, durable delivery, offline inbox, group fan-out, multi-device sync, media, dan E2EE.',
+    detail: `WhatsApp-like system memaksa kita menyelesaikan beberapa problem distributed systems sekaligus: puluhan juta koneksi stateful, delivery latency rendah, pesan yang tidak boleh hilang, mobile network yang sering putus, ordering per conversation, offline delivery, group fan-out, multi-device sync, media, presence, dan end-to-end encryption (E2EE).
 
-Desain baseline yang matang biasanya memiliki gateway realtime (WebSocket atau long-lived connection), chat service untuk validasi dan persistence, message store, dan message queue/event bus untuk fanout ke device penerima. Saat sender mengirim pesan, sistem membuat message ID, menyimpan message sebagai source of truth, lalu mendorong event ke recipient session/device yang online. Jika device offline, pesan tetap tersimpan dan akan di-sync saat reconnect. Ini menjelaskan kenapa “realtime” bukan berarti semuanya hanya hidup di memory connection.
+Mulai dari requirement dan estimasi. Contoh asumsi interview: 500 juta daily active users × 20 pesan/hari menghasilkan sekitar 10 miliar pesan/hari atau 115 ribu write/detik rata-rata; peak dapat 3–5 kali lipat. Jika satu pesan beserta metadata sekitar 1 KB, raw ingestion mencapai sekitar 10 TB/hari sebelum replication dan index. Angka yang paling mengubah arsitektur biasanya concurrent connections: 50 juta koneksi bukan lagi REST stateless biasa, melainkan connection-management problem.
 
-Engineer senior biasanya juga membahas ordering dan conversation model. Ordering global sempurna lintas region sangat mahal; untuk banyak produk, ordering per conversation berdasarkan server timestamp + message ID sudah cukup. Anda juga perlu membedakan delivered, received by server, displayed, dan read receipt, karena masing-masing punya arti UX dan storage yang berbeda. Untuk group chat, fanout dan unread counter menjadi lebih berat, sehingga strategi batching, per-conversation sequence, dan membership snapshot sering relevan.`,
-    springBoot: `Implementasi yang relevan untuk Java/Spring:
-- Spring Boot dapat menangani REST API untuk history, media metadata, conversation management, dan auth; untuk realtime, Spring WebSocket/STOMP bisa dipakai untuk baseline, meski pada skala besar banyak tim memakai gateway khusus atau protocol lain.
-- Kafka/RabbitMQ berguna untuk message fanout, device notification, dan downstream indexing/analytics tanpa mengganggu send path utama.
-- Redis cocok untuk presence, session mapping, ephemeral typing state, dan unread cache ringan.
-- Message history/source of truth bisa disimpan di relational DB, wide-column store, atau specialized message store tergantung pola akses dan skala.
-- React/frontend perlu mengelola reconnect, optimistic send state, dedup saat ack datang terlambat, scroll anchoring, unread separator, dan lazy history loading.`,
+Baseline architecture memakai L4 load balancer, WebSocket gateways yang stateful, connection registry/presence di Redis, chat service, durable log seperti Kafka, message storage, notification service, dan object storage + CDN untuk media. Registry memetakan user/device ke gateway aktif. Heartbeat memperbarui lease dengan TTL, sehingga koneksi yang mati tanpa clean disconnect dapat dibersihkan. Service registry dan readiness check mencegah load balancer mengirim koneksi baru ke gateway yang sedang unhealthy atau draining.
+
+Message flow harus memiliki durability boundary yang eksplisit. Client mengirim clientMessageId agar retry bisa didedup. Gateway boleh memberi ACK cepat bahwa frame sudah diterima, tetapi status accepted/durable sebaiknya baru diberikan setelah pesan masuk ke replicated log atau message store sesuai kontrak produk. ACK sebelum durable write memang lebih cepat, tetapi process crash dapat menghilangkan pesan yang sudah terlihat “sent”. Setelah durable, event diroute ke seluruh device penerima yang online; device ACK mengubah status menjadi delivered, sedangkan read receipt adalah event terpisah.
+
+Untuk recipient offline, message tetap berada di durable history/inbox dan push notification melalui APNs/FCM hanya berfungsi membangunkan client—bukan source of truth. Saat reconnect, client mengirim lastSeenSequence atau sync cursor, mengambil gap, mendadakannya dengan optimistic local state, lalu dedup berdasarkan messageId/clientMessageId.
+
+Group chat menyimpan satu canonical message, lalu melakukan N delivery fan-out berdasarkan membership snapshot/version. Presence lookup dilakukan batch; gateway tujuan menerima batch delivery, bukan satu network call per anggota. Untuk grup kecil-menengah, fan-out on write memberi latency baca yang baik. Untuk channel sangat besar, hybrid/fan-out on read perlu dipertimbangkan agar celebrity hot spot tidak meledakkan write amplification.
+
+Multi-device berarti setiap device memiliki session, cursor, dan acknowledgement sendiri. Pesan sender juga disinkronkan ke device milik sender yang lain. Riwayat dimuat incrementally—recent window saat login, history lama saat scroll—bukan full replay. Media tidak melewati chat gateway: client mendapat pre-signed upload URL, mengunggah langsung ke object storage, lalu mengirim reference kecil; download dilayani melalui CDN.
+
+E2EE mengubah trust boundary. Server idealnya menyimpan ciphertext dan routing metadata, bukan plaintext. Desain harus membahas identity key, session/pre-key, device addition/revocation, key rotation, group sender keys, encrypted backup, serta metadata yang masih terlihat server. E2EE juga menciptakan trade-off nyata terhadap server-side search, moderation, abuse investigation, dan multi-device recovery.`,
+    springBoot: `Implementasi konkret untuk Java/Spring dan frontend:
+- Spring Boot cocok untuk control plane: REST history, conversation/group membership, media metadata, device registration, auth, dan notification orchestration.
+- Spring WebSocket/STOMP cukup untuk baseline; skala puluhan juta koneksi biasanya memerlukan gateway khusus, event-loop/non-blocking runtime, bounded buffers, dan lifecycle connection yang diukur ketat.
+- Kafka menjadi durable ingestion/fan-out log bila retention, replay, partition ordering, dan throughput dibutuhkan. Partition key conversationId menjaga ordering dalam satu conversation; jangan menjanjikan global order.
+- Cassandra/DynamoDB cocok untuk write-heavy message history dengan access pattern conversationId + time bucket + sequence. PostgreSQL tetap masuk akal untuk user, device, group metadata, dan membership transaksional.
+- Redis menyimpan connection lease, presence, short-lived typing state, routing gateway, dan hot unread counters. Data durable jangan hanya bergantung pada Redis pub/sub.
+- Gunakan transactional outbox atau log-first write agar message persistence dan event publication tidak menghasilkan dual-write gap.
+- Object storage + pre-signed URL + CDN menangani attachment; lakukan content-type/size validation, malware scanning, short-lived URL, dan authorization saat download.
+- React/client mempertahankan local outbox dan optimistic bubble, clientMessageId, state sending/sent/delivered/read/failed, exponential backoff + jitter, resume cursor, dedup, scroll anchoring, serta pagination history.`,
     comparison: `Trade-off desain penting:
-- WebSocket vs polling/long polling
-  - WebSocket: paling natural untuk realtime bidirectional.
-  - Polling: lebih sederhana, tetapi boros dan UX-nya kalah untuk chat aktif.
+- Polling vs long polling vs WebSocket
+  - Polling mudah tetapi menghasilkan request kosong dan latency interval.
+  - Long polling mengurangi request kosong tetapi tetap churn koneksi.
+  - WebSocket efisien untuk bidirectional realtime, namun stateful routing, memory, draining, heartbeat, dan reconnect lebih kompleks.
 
-- Persist then fanout vs fanout then persist
-  - Persist then fanout: durability lebih kuat dan reasoning lebih aman.
-  - Fanout then persist: latency bisa terasa cepat, tetapi rawan kehilangan consistency saat gagal.
+- ACK cepat vs ACK durable
+  - ACK saat gateway menerima frame memberi UX cepat tetapi dapat hilang saat crash.
+  - ACK setelah replicated log/store memberi semantics lebih kuat dengan tambahan latency kecil.
+  - Solusi matang menamai status secara eksplisit dan mengikatnya ke durability boundary.
 
-- One global ordering vs per-conversation ordering
-  - Global ordering: mahal dan biasanya tidak perlu.
-  - Per-conversation ordering: jauh lebih realistis dan cukup untuk sebagian besar produk.
+- Cassandra/DynamoDB vs PostgreSQL untuk message history
+  - Wide-column/key-value unggul pada write besar dan range read yang sudah diketahui, tetapi query ad hoc/transaksi terbatas.
+  - PostgreSQL lebih sederhana untuk skala moderat dan data relational; partitioning serta operational ceiling harus dijelaskan.
 
-- Inline attachment transfer vs object storage reference
-  - Inline: cepat untuk demo kecil.
-  - Object storage reference: jauh lebih aman dan scalable untuk media nyata.`,
-    bestPractices: `Best practices yang menunjukkan kedewasaan desain:
-- Simpan message terlebih dahulu sebagai source of truth, baru lakukan realtime fanout ke device online.
-- Gunakan message ID dan conversation sequence/timestamp yang jelas untuk dedup dan ordering.
-- Bedakan ack level: server accepted, delivered to device, displayed, read. Jangan campur semua menjadi satu status “sent”.
-- Pisahkan presence, typing indicator, dan read receipt sebagai state ephemeral/non-critical yang tidak selalu perlu konsistensi sekuat message history.
-- Desain multi-device sync sejak awal: pesan yang sama bisa muncul di web, mobile, dan desktop dengan reconnect timing berbeda.
-- Pastikan reconnect flow bisa replay missed messages berdasarkan last-seen cursor atau sequence.`,
+- Fan-out on write vs fan-out on read
+  - Write fan-out mempercepat inbox read tetapi menambah write amplification.
+  - Read fan-out menekan duplikasi write tetapi memperberat read/merge.
+  - Group kecil dan channel besar sering memerlukan strategi berbeda.
+
+- Server-readable content vs E2EE
+  - Server-readable memudahkan search, moderation, dan recovery.
+  - E2EE memperkuat confidentiality tetapi memindahkan key lifecycle dan banyak fitur ke client.`,
+    bestPractices: `Best practices level senior/principal:
+- Nyatakan SLO dan semantics: kapan pesan dianggap accepted, durable, delivered, dan read.
+- Gunakan clientMessageId + server messageId, idempotent consumer, dan unique constraint/dedup store untuk retry aman.
+- Jaga ordering hanya dalam scope yang dibutuhkan, umumnya per conversation partition dengan monotonically increasing sequence.
+- Gunakan lease/TTL untuk connection registry; heartbeat jangan terlalu sering hingga menjadi bottleneck, dan siapkan reconnect-storm protection.
+- Simpan satu canonical group message, batch routing berdasarkan gateway, version membership, dan agregasikan receipt agar write tidak meledak.
+- Pisahkan durable message dari ephemeral presence/typing; presence boleh eventual dan tidak boleh memblokir delivery.
+- Lakukan incremental sync per device dengan cursor dan bounded page; uji duplicate, gap, reorder, dan reconnect setelah offline lama.
+- Drain gateway saat deployment: hentikan koneksi baru, beri reconnect hint, dan biarkan connection lama selesai dalam deadline.
+- Lindungi metadata dan media: TLS, authorization per conversation, rate limit, abuse controls, encryption at rest, E2EE key verification, serta retention/deletion policy.
+- Pantau active connections per gateway, reconnect rate, send-to-durable latency, fan-out latency, consumer lag, undelivered age, duplicate rate, push failure, dan hot partitions.`,
     pitfalls: `Pitfalls / red flags:
-- Menganggap WebSocket saja cukup tanpa storage persisten dan replay mechanism.
-- Menuntut global total ordering untuk semua chat padahal biaya dan kompleksitasnya tidak sebanding dengan kebutuhan produk.
-- Attachment dikirim langsung lewat app server utama tanpa object storage/CDN strategy.
-- Tidak ada dedup/message ID, sehingga reconnect atau retry menghasilkan bubble ganda di UI.
-- Presence dan typing dianggap sama kritisnya dengan message delivery, padahal karakter reliability-nya berbeda.
-- Tidak membahas offline device, multi-device sync, atau unread state — tiga hal yang hampir pasti muncul di chat nyata.`,
-    rule: 'Realtime chat yang baik selalu punya source of truth persisten; koneksi live hanya mempercepat distribusi, bukan menggantikan durability.',
-    code: `Send flow:
-Sender client -> WebSocket/API gateway -> Chat service
-             -> validate membership/auth
-             -> persist message
-             -> publish MessageCreated event
-             -> fanout to online recipient sessions
-             -> push offline notification if needed
+- Mengatakan “pakai WebSocket” tanpa connection registry, heartbeat, backpressure, draining, dan missed-event recovery.
+- Menampilkan status sent sebelum durability tercapai tanpa mengakui risiko message loss.
+- Redis pub/sub dijadikan satu-satunya transport durable; subscriber offline akan kehilangan event.
+- Partition hanya memakai conversationId tanpa time bucket sehingga percakapan besar membuat unbounded/hot partition.
+- Group fan-out dilakukan serial atau menyimpan satu copy pesan per recipient tanpa menghitung amplification.
+- Push notification dianggap sebagai delivery channel utama atau membawa plaintext sensitif.
+- Semua device user berbagi satu cursor/ACK sehingga perangkat yang lama offline kehilangan gap.
+- Media melewati chat gateway atau disimpan sebagai blob di message database.
+- Mengklaim exactly-once end-to-end; desain nyata biasanya at-least-once + idempotency/dedup.
+- Menyebut E2EE tanpa membahas multi-device key management, backup/recovery, metadata leakage, dan abuse trade-off.`,
+    rule: 'Pisahkan connection path, durability path, dan delivery path; setiap ACK harus memiliki arti serta durability boundary yang eksplisit.',
+    code: `Online send flow:
+Client A --clientMessageId--> WebSocket Gateway A
+  -> authenticate + validate membership
+  -> append to durable log/store (partition: conversationId)
+  -> ACK accepted/durable to A
+  -> lookup recipient device sessions in Redis
+  -> batch route to destination gateways
+  -> WebSocket delivery to every online device
+  -> device ACK: delivered / read
 
-Reconnect flow:
-Client reconnects with lastSeenSequence
-  -> fetch missed messages from history store
-  -> merge with local optimistic state
-  -> ack delivered/read as needed
+Offline reconnect flow:
+Push via APNs/FCM (wake-up only)
+Client B reconnects with lastSeenSequence
+  -> fetch messages after cursor
+  -> dedup and merge optimistic state
+  -> advance per-device sync cursor
 
-Message model (simplified):
-{ messageId, conversationId, senderId, sequence, createdAt, body, status }`,
+Media flow:
+Client -> request pre-signed URL -> Object Storage
+Client -> upload directly -> Object Storage
+Client -> send encrypted media reference -> Chat System
+Recipient -> authorized CDN download`,
   },
 ];
 
@@ -1610,7 +1665,39 @@ const javaSectionEntry = {
   code: '',
 };
 
-const allConcepts = [...apiConcepts, ...coreSystemDesignConcepts, ...systemDesignSections, ...batch3SystemDesignSections, ...batch4SystemDesignSections, ...interviewSections, javaSectionEntry].map(enrichConcept);
+const reactSectionEntry = {
+  id: 'R000',
+  title: 'React Interview Guide',
+  category: 'REACT',
+  section: 'react',
+  tag: 'react-18-19',
+  shortDesc: 'Kurikulum React dinamis yang dibaca langsung dari materi lokal.',
+  detail: '',
+  springBoot: '',
+  comparison: '',
+  bestPractices: '',
+  pitfalls: '',
+  rule: '',
+  code: '',
+};
+
+const awsSectionEntry = {
+  id: 'A00',
+  title: 'AWS SAA-C03 Study Guide',
+  category: 'AWS',
+  section: 'aws',
+  tag: 'saa-c03',
+  shortDesc: 'Kurikulum AWS dinamis yang dibaca langsung dari repository lokal.',
+  detail: '',
+  springBoot: '',
+  comparison: '',
+  bestPractices: '',
+  pitfalls: '',
+  rule: '',
+  code: '',
+};
+
+const allConcepts = [...apiConcepts, ...springSecurityConcepts, ...coreSystemDesignConcepts, ...systemDesignSections, ...batch3SystemDesignSections, ...batch4SystemDesignSections, ...interviewSections, javaSectionEntry, reactSectionEntry, awsSectionEntry].map(enrichConcept);
 
 const READING_STATE_URL = '/api/reading-state';
 const READING_STATE_STORAGE_KEY = 'senior-fullstack-guide:last-page';
@@ -1705,6 +1792,8 @@ export default function App() {
   const [pendingReadingState, setPendingReadingState] = useState(undefined);
   const [readingStateReady, setReadingStateReady] = useState(false);
   const javaGuide = useJavaGuide();
+  const reactGuide = useReactGuide();
+  const awsGuide = useAwsGuide();
 
   useEffect(() => {
     let cancelled = false;
@@ -1727,7 +1816,7 @@ export default function App() {
     if (!term) return allConcepts;
 
     return allConcepts.filter((item) => {
-      if (item.section === 'java') return true;
+      if (item.section === 'java' || item.section === 'react' || item.section === 'aws') return true;
       const blob = [
         item.title,
         item.shortDesc,
@@ -1775,9 +1864,13 @@ export default function App() {
   const selectedIndexInSection = Math.max(0, activeSectionItems.findIndex((item) => item.id === selected.id)) + 1;
   const readingTime = getReadingTime(selected);
   const interviewLens = getInterviewLens(selected);
-  const architectureDiagram = coreSystemDesignDiagrams[selected.id];
+  const architectureDiagram = securityDiagrams[selected.id]
+    ?? coreSystemDesignDiagrams[selected.id]
+    ?? systemDesignDiagrams[selected.id];
   const nextTopic = activeSectionItems[selectedIndexInSection] ?? null;
   const isJavaSection = selectedSectionId === 'java';
+  const isReactSection = selectedSectionId === 'react';
+  const isAwsSection = selectedSectionId === 'aws';
 
   useEffect(() => {
     if (readingStateReady || pendingReadingState === undefined) return;
@@ -1797,6 +1890,16 @@ export default function App() {
       javaGuide.restoreState(pendingReadingState.java);
       setSelectedSectionId('java');
       setSelectedId(javaSectionEntry.id);
+    } else if (targetSection.id === 'react') {
+      if (!reactGuide.manifest) return;
+      reactGuide.restoreState(pendingReadingState.react);
+      setSelectedSectionId('react');
+      setSelectedId(reactSectionEntry.id);
+    } else if (targetSection.id === 'aws') {
+      if (!awsGuide.manifest) return;
+      awsGuide.restoreState(pendingReadingState.aws);
+      setSelectedSectionId('aws');
+      setSelectedId(awsSectionEntry.id);
     } else {
       const targetTopic = allConcepts.find(
         (item) => item.section === targetSection.id && item.id === pendingReadingState.topicId,
@@ -1805,17 +1908,27 @@ export default function App() {
       setSelectedId(targetTopic?.id ?? allConcepts.find((item) => item.section === targetSection.id)?.id ?? allConcepts[0].id);
     }
     setReadingStateReady(true);
-  }, [javaGuide.manifest, pendingReadingState, readingStateReady]);
+  }, [javaGuide.manifest, reactGuide.manifest, awsGuide.manifest, pendingReadingState, readingStateReady]);
 
   useEffect(() => {
     if (!readingStateReady) return undefined;
     const state = {
       sectionId: selectedSectionId,
-      topicId: isJavaSection ? null : selected.id,
+      topicId: isJavaSection || isReactSection || isAwsSection ? null : selected.id,
       java: isJavaSection && javaGuide.selectedModule ? {
         moduleId: javaGuide.selectedModule.id,
         view: javaGuide.view,
         path: javaGuide.selectedPaths[javaGuide.view],
+      } : null,
+      react: isReactSection && reactGuide.selectedQuestion ? {
+        questionId: reactGuide.selectedQuestion.id,
+        view: reactGuide.view,
+        path: reactGuide.view === 'exercise' ? reactGuide.exercisePath : null,
+      } : null,
+      aws: isAwsSection && awsGuide.selectedModule ? {
+        moduleId: awsGuide.selectedModule.id,
+        view: awsGuide.view,
+        path: awsGuide.activePath,
       } : null,
     };
 
@@ -1839,9 +1952,17 @@ export default function App() {
     selectedSectionId,
     selected.id,
     isJavaSection,
+    isReactSection,
+    isAwsSection,
     javaGuide.selectedModule?.id,
     javaGuide.view,
     javaGuide.selectedPaths,
+    reactGuide.selectedQuestion?.id,
+    reactGuide.view,
+    reactGuide.exercisePath,
+    awsGuide.selectedModule?.id,
+    awsGuide.view,
+    awsGuide.activePath,
   ]);
 
   useEffect(() => {
@@ -1896,7 +2017,13 @@ export default function App() {
                     <span className="track-mini-icon"><Icon size={15} /></span>
                     <span>
                       <strong>{section.title}</strong>
-                      <small>{section.id === 'java' ? `${javaGuide.manifest?.modules.length ?? '…'} modules` : `${itemsBySection[section.id].length} topics`}</small>
+                      <small>{section.id === 'java'
+                        ? `${javaGuide.manifest?.modules.length ?? '…'} modules`
+                        : section.id === 'react'
+                          ? `${reactGuide.manifest?.questions.length ?? '…'} Q&A`
+                          : section.id === 'aws'
+                            ? `${awsGuide.manifest?.modules.length ?? '…'} modules`
+                          : `${itemsBySection[section.id].length} topics`}</small>
                     </span>
                   </button>
                 );
@@ -1909,6 +2036,10 @@ export default function App() {
             <div className="nav-list">
               {isJavaSection ? (
                 <JavaSidebar guide={javaGuide} query={query} onNavigate={() => setSidebarOpen(false)} />
+              ) : isReactSection ? (
+                <ReactSidebar guide={reactGuide} query={query} onNavigate={() => setSidebarOpen(false)} />
+              ) : isAwsSection ? (
+                <AwsSidebar guide={awsGuide} query={query} onNavigate={() => setSidebarOpen(false)} />
               ) : activeSectionItems.map((item) => (
                 <button
                   key={item.id}
@@ -1922,7 +2053,7 @@ export default function App() {
                   <span className="nav-desc">{item.shortDesc}</span>
                 </button>
               ))}
-              {!isJavaSection && !activeSectionItems.length && <div className="empty-mini">Tidak ada hasil untuk pencarian ini.</div>}
+              {!isJavaSection && !isReactSection && !isAwsSection && !activeSectionItems.length && <div className="empty-mini">Tidak ada hasil untuk pencarian ini.</div>}
             </div>
           </div>
         </aside>
@@ -1933,12 +2064,30 @@ export default function App() {
               <Menu size={18} />
             </button>
             <div className="mobile-topic-context">
-              <strong>{isJavaSection ? `${javaGuide.selectedModule?.id ?? 'Java'} · ${javaGuide.selectedModule?.title ?? 'Memuat kurikulum'}` : `${selected.id}. ${selected.title}`}</strong>
-              <small>{isJavaSection ? `${javaGuide.selectedModule?.lessons.length ?? 0} subtopik · Java 21` : `${selectedIndexInSection}/${activeSectionItems.length} · ~${readingTime} menit`}</small>
+              <strong>{isJavaSection
+                ? `${javaGuide.selectedModule?.id ?? 'Java'} · ${javaGuide.selectedModule?.title ?? 'Memuat kurikulum'}`
+                : isReactSection
+                  ? `${reactGuide.selectedQuestion?.id ?? 'React'} · ${reactGuide.selectedQuestion?.title ?? 'Memuat kurikulum'}`
+                  : isAwsSection
+                    ? `${awsGuide.selectedModule?.id ?? 'AWS'} · ${awsGuide.selectedModule?.title ?? 'Memuat kurikulum'}`
+                  : `${selected.id}. ${selected.title}`}</strong>
+              <small>{isJavaSection
+                ? `${javaGuide.selectedModule?.lessons.length ?? 0} subtopik · Java 21`
+                : isReactSection
+                  ? `${reactGuide.manifest?.questions.length ?? 0} Q&A · React 18/19`
+                  : isAwsSection
+                    ? `${awsGuide.selectedModule?.number ?? 0}/${awsGuide.manifest?.modules.length ?? 0} · AWS SAA-C03`
+                  : `${selectedIndexInSection}/${activeSectionItems.length} · ~${readingTime} menit`}</small>
             </div>
           </div>
 
-          {isJavaSection ? <JavaContent guide={javaGuide} /> : <>
+          {isJavaSection
+            ? <JavaContent guide={javaGuide} />
+            : isReactSection
+              ? <ReactContent guide={reactGuide} />
+              : isAwsSection
+                ? <AwsContent guide={awsGuide} />
+                : <>
           <section className="reading-strip card-lite">
             <div className="reading-stat">
               <span>Now reading</span>

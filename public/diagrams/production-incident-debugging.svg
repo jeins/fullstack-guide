@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" role="img" aria-labelledby="title desc">
+  <title id="title">Alur debugging dan recovery insiden produksi</title>
+  <desc id="desc">Dari dampak pengguna, trace critical path mengarah ke wait chain database. Retry dan backlog memperbesar kegagalan, lalu containment, perbaikan, dan drain terkontrol memulihkan sistem.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8z" fill="#94a3b8"/>
+    </marker>
+    <marker id="danger-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8z" fill="#fb7185"/>
+    </marker>
+  </defs>
+  <rect width="900" height="520" fill="#0b1322"/>
+  <g fill="none" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M175 110H245"/>
+    <path d="M415 110H485"/>
+    <path d="M655 110H725"/>
+    <path d="M810 155V240"/>
+    <path d="M725 285H650"/>
+    <path d="M480 285H415"/>
+    <path d="M245 285H175"/>
+    <path d="M90 330V402H245"/>
+    <path d="M415 442H485"/>
+    <path d="M655 442H725"/>
+  </g>
+  <path d="M535 240C480 185 395 180 335 235" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="7 7" marker-end="url(#danger-arrow)"/>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#172033">
+    <rect x="25" y="65" width="150" height="90" rx="16" fill="#fecdd3" stroke="#fb7185"/>
+    <text x="100" y="101" font-size="17" font-weight="700">User impact</text>
+    <text x="100" y="126" font-size="13">5xx · p99 · SLO</text>
+
+    <rect x="245" y="65" width="170" height="90" rx="16" fill="#bfdbfe" stroke="#60a5fa"/>
+    <text x="330" y="101" font-size="17" font-weight="700">Trace</text>
+    <text x="330" y="126" font-size="13">critical path</text>
+
+    <rect x="485" y="65" width="170" height="90" rx="16" fill="#c7d2fe" stroke="#818cf8"/>
+    <text x="570" y="101" font-size="17" font-weight="700">Pool wait</text>
+    <text x="570" y="126" font-size="13">thread · connection</text>
+
+    <rect x="725" y="65" width="150" height="90" rx="16" fill="#fde68a" stroke="#f59e0b"/>
+    <text x="800" y="101" font-size="17" font-weight="700">DB evidence</text>
+    <text x="800" y="126" font-size="13">wait · EXPLAIN</text>
+
+    <rect x="725" y="240" width="150" height="90" rx="16" fill="#fecdd3" stroke="#fb7185"/>
+    <text x="800" y="276" font-size="17" font-weight="700">Trigger</text>
+    <text x="800" y="301" font-size="13">bad plan / lock / I/O</text>
+
+    <rect x="480" y="240" width="170" height="90" rx="16" fill="#fed7aa" stroke="#f97316"/>
+    <text x="565" y="276" font-size="17" font-weight="700">Amplification</text>
+    <text x="565" y="301" font-size="13">retry · queue · lag</text>
+
+    <rect x="245" y="240" width="170" height="90" rx="16" fill="#a7f3d0" stroke="#10b981"/>
+    <text x="330" y="276" font-size="17" font-weight="700">Contain</text>
+    <text x="330" y="301" font-size="13">shed · circuit · bound</text>
+
+    <rect x="25" y="240" width="150" height="90" rx="16" fill="#99f6e4" stroke="#14b8a6"/>
+    <text x="100" y="276" font-size="17" font-weight="700">Fix trigger</text>
+    <text x="100" y="301" font-size="13">canary · verify</text>
+
+    <rect x="245" y="397" width="170" height="90" rx="16" fill="#bbf7d0" stroke="#22c55e"/>
+    <text x="330" y="433" font-size="17" font-weight="700">Drain backlog</text>
+    <text x="330" y="458" font-size="13">rate + headroom</text>
+
+    <rect x="485" y="397" width="170" height="90" rx="16" fill="#ddd6fe" stroke="#8b5cf6"/>
+    <text x="570" y="433" font-size="17" font-weight="700">Reconcile</text>
+    <text x="570" y="458" font-size="13">dedup · DLQ · invariant</text>
+
+    <rect x="725" y="397" width="150" height="90" rx="16" fill="#bfdbfe" stroke="#60a5fa"/>
+    <text x="800" y="433" font-size="17" font-weight="700">Prevent</text>
+    <text x="800" y="458" font-size="13">guardrail · game day</text>
+  </g>
+  <text x="435" y="209" text-anchor="middle" font-family="system-ui, sans-serif" fill="#fb7185" font-size="13" font-weight="700">positive feedback loop</text>
+  <text x="450" y="510" text-anchor="middle" font-family="system-ui, sans-serif" fill="#a3adbd" font-size="13">root cause ≠ contributing factor ≠ victim · recovery selesai setelah invariant bisnis pulih</text>
+</svg>

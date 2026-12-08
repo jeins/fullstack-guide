@@ -58,11 +58,15 @@ Cache-Control: public, max-age=60, stale-while-revalidate=300`,
 
 Pagination offset sederhana namun melambat dan tidak stabil pada dataset yang sering berubah. Cursor/keyset pagination menggunakan sort key stabil dan lebih cocok untuk feed atau data besar. Filtering dan sorting harus dibatasi pada field yang di-index serta memiliki maximum page size. Versioning tidak selalu berarti /v2; perubahan additive biasanya backward compatible, sedangkan rename/removal atau semantic change memerlukan deprecation plan, telemetry consumer, dan migration window.
 
-Rate limiting melindungi fairness, security, cost, dan dependency capacity. Token bucket mengizinkan burst dengan average rate; leaky bucket meratakan output; sliding window lebih fair tetapi lebih mahal; fixed window paling sederhana namun punya boundary burst. Policy perlu mempertimbangkan user, tenant, API key, endpoint cost, dan global vs regional limit.`,
+Rate limiting melindungi fairness, security, cost, dan dependency capacity. Token bucket mengizinkan burst dengan average rate; leaky bucket meratakan output; sliding window lebih fair tetapi lebih mahal; fixed window paling sederhana namun punya boundary burst. Policy perlu mempertimbangkan user, tenant, API key, endpoint cost, dan global vs regional limit.
+
+API gateway dapat menjadi entry point untuk routing, authentication handoff, quota, request shaping, dan telemetry lintas service. Ia berguna ketika banyak API membutuhkan policy konsisten, tetapi bukan kewajiban untuk setiap arsitektur: monolith atau sedikit service dapat cukup dengan load balancer/reverse proxy. Hindari memindahkan business authorization dan orchestration kompleks ke gateway; sentralisasi policy tanpa redundancy, capacity isolation, dan configuration safety hanya menciptakan bottleneck serta blast radius baru.`,
+
     springBoot: `Implementasi praktis:
 - Spring MVC/WebFlux untuk REST; Spring for GraphQL + DataLoader untuk GraphQL.
 - Cursor harus opaque, signed bila perlu, dan berbasis deterministic ordering.
 - Spring Cloud Gateway/Bucket4j/Redis dapat menerapkan distributed rate policy.
+- Pisahkan edge gateway policy dari authorization domain; propagasikan identity yang terverifikasi dan trace context.
 - Return 429 dengan Retry-After dan quota headers yang konsisten.
 - Observasi top consumer, rejection rate, query cost, payload size, dan deprecated-version traffic.`,
     comparison: `Trade-off utama:
@@ -71,18 +75,22 @@ Rate limiting melindungi fairness, security, cost, dan dependency capacity. Toke
 - Offset pagination: mudah; buruk untuk deep page dan concurrent insert.
 - Cursor pagination: stabil/efisien; random page jump dan implementation lebih sulit.
 - Token bucket: burst-friendly; leaky bucket memberi output lebih halus.
+- API gateway: policy edge konsisten; dependency, latency, dan blast radius tambahan.
 - Version in path: eksplisit; version by header/media type lebih bersih tetapi kurang terlihat.`,
     bestPractices: `Best practices:
 - Mulai dari consumer journey, resource/invariant, dan error contract.
 - Batasi GraphQL depth, complexity, timeout, dan resolver fan-out.
 - Pakai deterministic sort dengan tie-breaker unik untuk cursor pagination.
 - Version hanya untuk breaking change dan publikasikan deprecation timeline.
-- Rate limit berdasarkan cost/fairness, bukan satu angka global untuk semua endpoint.`,
+- Rate limit berdasarkan cost/fairness, bukan satu angka global untuk semua endpoint.
+- Buat gateway stateless/redundant, version-kan konfigurasi, dan canary-kan perubahan routing/policy.`,
+
     pitfalls: `Red flags:
 - GraphQL dipilih hanya untuk menghindari mendesain API.
 - Offset pagination tanpa maximum limit pada table besar.
 - API version lama dihentikan tanpa usage telemetry dan migration support.
 - Rate limit hanya per IP sehingga NAT/shared clients dihukum.
+- Gateway memuat business logic atau menjadi single point of failure.
 - Retry-after dan idempotency tidak dipikirkan bersama throttling.`,
     rule: 'API yang matang menjaga contract, query cost, evolusi, dan fairness sekaligus.',
     code: `Cursor query:
@@ -190,5 +198,103 @@ all bits = 1 => possibly present
 RAG ingestion: documents -> parse -> chunk -> embed -> vector index
 RAG query: question -> hybrid retrieve -> rerank -> authorized context
                    -> LLM -> grounded answer + evidence`,
+  },
+  {
+    id: 'C17',
+    title: 'Object Storage & Data Integrity',
+    category: 'SYSTEM DESIGN CORE',
+    section: 'system-design-core',
+    tag: 'storage',
+    shortDesc: 'Menyimpan blob besar di object storage dengan metadata, upload flow, lifecycle, checksum, dan recovery yang terukur.',
+    detail: `Object storage cocok untuk image, video, document, backup, dan artifact yang diakses sebagai object utuh melalui key—bukan untuk query relasional atau update byte kecil berfrekuensi tinggi. Database biasanya menyimpan metadata bisnis, ownership, status, serta object key; payload berada di object storage. Pemisahan ini mengurangi beban database, tetapi menciptakan consistency boundary antara metadata dan object yang harus direkonsiliasi.
+
+Client dapat upload/download langsung memakai short-lived presigned URL agar file besar tidak melewati application server. Service tetap mengotorisasi intent, membatasi ukuran/type, membuat upload session, lalu memfinalisasi metadata setelah object tervalidasi. Multipart upload membantu file besar dan resume, tetapi part yang ditinggalkan perlu lifecycle cleanup. CDN cocok untuk delivery object public/cacheable; private object memerlukan signed URL/cookie serta cache policy yang tidak membocorkan tenant.
+
+Checksum mendeteksi corruption selama transfer atau penyimpanan; checksum bukan bukti authenticity kecuali dilindungi dengan MAC/signature dan key yang benar. Pilih algorithm berdasarkan threat model: CRC cepat untuk accidental corruption, sedangkan SHA-256 lebih tepat ketika collision resistance relevan. ETag provider tidak selalu merupakan hash isi—terutama pada multipart upload atau encryption—jadi jangan mengasumsikannya sebagai checksum universal. Versioning, retention/object lock, replication, backup catalog, dan restore drill menyelesaikan risiko yang berbeda; replication saja bukan backup karena deletion atau corruption dapat ikut tersalin.`,
+    springBoot: `Implementasi praktis:
+- Spring Boot membuat upload intent dan presigned URL; client mengirim payload langsung ke S3/GCS/Azure Blob.
+- Simpan object key opaque, owner, content type, expected size/checksum, status, dan version pada database.
+- Finalization worker melakukan HEAD/metadata check, checksum atau malware validation sesuai risiko, lalu mengubah status menjadi READY.
+- Lifecycle rule membersihkan abandoned multipart upload, orphan object, dan memindahkan object dingin ke storage tier yang sesuai.
+- Monitor upload success, checksum mismatch, orphan rate, storage growth, egress cost, 4xx/5xx, dan restore success.`,
+    comparison: `Trade-off utama:
+- Object storage: durability, capacity, dan biaya blob baik; query/update granular serta transaction dengan database terbatas.
+- Blob di database: satu transaction/backup boundary; ukuran database, WAL, replication, dan query performance dapat memburuk.
+- Proxy upload via service: kontrol terpusat; bandwidth, memory, dan scaling service terpakai.
+- Direct presigned upload: data path scalable; finalization, expiry, dan orphan cleanup lebih kompleks.
+- CRC: cepat untuk corruption accidental; bukan pilihan untuk adversarial integrity.
+- Cryptographic hash: collision resistance lebih kuat; tetap tidak membuktikan pengirim tanpa MAC/signature.`,
+    bestPractices: `Best practices:
+- Pisahkan metadata authoritative dari blob dan definisikan state machine PENDING -> READY -> DELETING.
+- Gunakan key acak/opaque; jangan percaya filename atau content type dari client.
+- Batasi ukuran, MIME yang diizinkan, expiry, method, dan scope presigned operation.
+- Verifikasi checksum end-to-end dan simpan algorithm beserta nilainya, bukan hash tanpa konteks.
+- Uji restore, legal retention, key rotation, regional failure, dan reconciliation orphan secara berkala.`,
+    pitfalls: `Red flags:
+- Semua file selalu disimpan di database atau selalu di object storage tanpa melihat access pattern dan transaction boundary.
+- Application server menjadi proxy file besar tanpa alasan keamanan/transformasi yang jelas.
+- Menganggap ETag selalu MD5 atau checksum berarti file pasti autentik.
+- Bucket private berubah public karena policy longgar; tenant tidak masuk authorization check.
+- Replication/versioning disebut backup tanpa restore test dan protection dari destructive credential.`,
+    rule: 'Pisahkan blob dari metadata bila access pattern mendukungnya; integritas, authorization, lifecycle, dan reconciliation tetap harus end-to-end.',
+    code: `Upload state machine:
+Client -> API: request upload intent
+API -> DB: PENDING(key, size, checksum, owner)
+API -> Client: short-lived presigned URL
+Client -> Object Storage: multipart upload + checksum
+Finalize worker: verify metadata/integrity -> DB: READY
+
+Recovery:
+- PENDING expired -> abort multipart + delete orphan
+- DB row without object -> mark failed / request re-upload
+- object without DB row -> quarantine, then lifecycle cleanup`,
+  },
+  {
+    id: 'C19',
+    title: 'Graph & Geospatial Access Patterns',
+    category: 'SYSTEM DESIGN CORE',
+    section: 'system-design-core',
+    tag: 'specialized-data',
+    shortDesc: 'Memilih graph model dan spatial index ketika traversal relasi atau pencarian lokasi benar-benar menjadi access pattern dominan.',
+    detail: `Graph database memodelkan entity sebagai node dan hubungan sebagai edge, sering dengan property pada keduanya. Ia bernilai ketika pertanyaan utamanya adalah traversal multi-hop, path, neighborhood, dependency impact, fraud ring, atau recommendation graph. Namun relasi tidak otomatis membutuhkan graph database: foreign key, adjacency table, recursive CTE, atau precomputed relation di relational database sering cukup untuk depth terbatas dan skala moderat.
+
+Biaya traversal bergantung pada branching factor, depth, selectivity, dan supernode. Query tanpa bound dapat meledak walau setiap hop cepat. Graph store juga tidak menghapus kebutuhan schema discipline, index untuk menemukan starting node, constraint, partitioning, dan consistency design. Pada sistem besar, graph dapat menjadi derived model sementara transaksi utama tetap berada di relational source of truth.
+
+Geospatial query seperti nearby, within radius, contains, dan intersects membutuhkan spatial index. Geohash/S2/H3 mengubah lokasi menjadi hierarchical cell dan cocok untuk partitioning, coarse candidate search, serta aggregation. R-tree/GiST mengindeks bounding box dan kemudian melakukan exact geometry check; hasil candidate bukan selalu hasil akhir. Quadtree berguna untuk subdivisi ruang adaptif. Pilihan dipengaruhi distribusi titik, precision, bentuk geometry, update rate, query radius, pole/dateline behavior, serta kemampuan engine seperti PostGIS.`,
+    springBoot: `Implementasi praktis:
+- Mulai dengan PostgreSQL adjacency table/recursive CTE atau PostGIS sebelum menambah datastore khusus.
+- Gunakan Neo4j/managed graph engine ketika variable-depth traversal dan graph algorithm menjadi workload inti yang terukur.
+- Untuk nearby query, gunakan ST_DWithin atau spatial predicate yang dapat memakai index, lalu exact distance/filter.
+- Simpan coordinate reference system (CRS), unit, precision, dan boundary semantics secara eksplisit.
+- Monitor traversal depth/fan-out, supernode latency, rows/candidates examined, spatial index hit, false candidates, dan freshness derived graph.`,
+    comparison: `Trade-off utama:
+- Relational adjacency: transaction dan operasi familiar; traversal dalam/berubah-ubah lebih sulit dioptimalkan.
+- Graph database: relationship traversal ekspresif; datastore, operasi, dan consistency boundary bertambah.
+- Geohash/cell index: partition/fan-out mudah; cell boundary dapat memerlukan neighbor expansion dan exact filter.
+- R-tree/GiST: geometry/range query kuat; index memakai bounding box sehingga perlu refinement.
+- Precomputed neighborhood/path: read cepat; write amplification dan freshness lag.`,
+    bestPractices: `Best practices:
+- Tulis traversal atau spatial query dominan beserta depth/radius dan cardinality sebelum memilih engine.
+- Batasi depth, path count, timeout, dan result size; perlakukan supernode sebagai hotspot.
+- Mulai dari candidate generation murah lalu lakukan exact predicate/distance.
+- Gunakan versioned rebuild/CDC bila graph atau spatial read model berasal dari source lain.
+- Uji distribusi dunia nyata, termasuk dense city, sparse area, boundary cell, dateline, dan pole.`,
+    pitfalls: `Red flags:
+- Memilih graph database hanya karena domain mempunyai hubungan.
+- Variable-length traversal tanpa bound atau query dimulai dari node yang tidak selective.
+- Menganggap geohash prefix selalu sama dengan exact radius atau polygon containment.
+- Menyimpan latitude/longitude tanpa CRS/unit dan menghitung jarak Euclidean secara naif.
+- Derived graph menerima dual write tanpa replay, reconciliation, atau freshness SLO.`,
+    rule: 'Gunakan specialized index ketika query dominan membutuhkannya; tetap ukur candidate set, exactness, freshness, dan biaya operasional.',
+    code: `Graph decision:
+bounded joins, strong transactions -> relational adjacency
+deep/variable traversal dominates -> graph read model/store
+
+Spatial two-stage query:
+location/radius -> spatial index or cells -> candidate IDs
+                -> exact distance/polygon predicate -> ranked result
+
+PostGIS example:
+WHERE ST_DWithin(place.geom, :point, :radiusMeters)`,
   },
 ];

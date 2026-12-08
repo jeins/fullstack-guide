@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Object Storage dan Data Integrity</title>
+  <desc id="desc">Alur upload langsung dari client ke object storage dengan metadata pending, verifikasi checksum, dan status ready.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8z" fill="#94a3b8"/></marker>
+  </defs>
+  <rect width="900" height="470" fill="#0b1322"/>
+  <text x="450" y="48" text-anchor="middle" font-family="system-ui" fill="#e8eef8" font-size="22" font-weight="700">Upload cepat, metadata tetap terkendali</text>
+  <g fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M190 150H270"/><path d="M410 150H490"/><path d="M630 150H710"/>
+    <path d="M780 195V285H625"/><path d="M490 325H410"/><path d="M270 325H190"/>
+  </g>
+  <g font-family="system-ui" text-anchor="middle" fill="#172033">
+    <rect x="40" y="110" width="150" height="80" rx="16" fill="#bfdbfe" stroke="#60a5fa"/><text x="115" y="143" font-size="17" font-weight="700">Client</text><text x="115" y="168" font-size="12">upload intent</text>
+    <rect x="270" y="110" width="140" height="80" rx="16" fill="#c7d2fe" stroke="#818cf8"/><text x="340" y="143" font-size="17" font-weight="700">API</text><text x="340" y="168" font-size="12">authorize + sign</text>
+    <rect x="490" y="110" width="140" height="80" rx="16" fill="#fde68a" stroke="#f59e0b"/><text x="560" y="143" font-size="17" font-weight="700">Metadata DB</text><text x="560" y="168" font-size="12">PENDING</text>
+    <rect x="710" y="110" width="150" height="80" rx="16" fill="#99f6e4" stroke="#2dd4bf"/><text x="785" y="143" font-size="17" font-weight="700">Object Store</text><text x="785" y="168" font-size="12">multipart + checksum</text>
+    <rect x="490" y="285" width="140" height="80" rx="16" fill="#fecaca" stroke="#f87171"/><text x="560" y="318" font-size="16" font-weight="700">Verifier</text><text x="560" y="343" font-size="12">size · hash · scan</text>
+    <rect x="270" y="285" width="140" height="80" rx="16" fill="#bbf7d0" stroke="#4ade80"/><text x="340" y="318" font-size="17" font-weight="700">READY</text><text x="340" y="343" font-size="12">versioned metadata</text>
+    <rect x="40" y="285" width="150" height="80" rx="16" fill="#ddd6fe" stroke="#a78bfa"/><text x="115" y="318" font-size="17" font-weight="700">CDN / Reader</text><text x="115" y="343" font-size="12">signed delivery</text>
+  </g>
+  <text x="450" y="425" text-anchor="middle" font-family="system-ui" fill="#a3adbd" font-size="13">Reconcile object tanpa metadata, metadata tanpa object, dan upload yang tidak selesai</text>
+</svg>

@@ -10,29 +10,38 @@ export const reliabilityAndOperationsConcepts = [
 
 Health check harus berlapis. Liveness menjawab apakah process perlu direstart; readiness apakah instance siap menerima traffic; dependency health membantu diagnosis tetapi jangan selalu membuat satu dependency minor mengeluarkan instance dari seluruh load balancer. Failover harus memakai threshold, hysteresis, dan sufficient evidence agar transient error tidak memicu failover storm.
 
+Heartbeat hanya memberi bukti bahwa node baru-baru ini merespons; timeout menghasilkan suspicion, bukan bukti pasti bahwa node mati. Pause runtime, CPU starvation, packet loss, dan asymmetric partition dapat menimbulkan false positive. Indirect probe dan adaptive timeout mengurangi kesalahan. Gossip/SWIM menyebarkan membership serta failure suspicion secara decentralized dan scalable, tetapi bersifat eventually consistent dan bukan consensus: gunakan quorum/consensus terpisah ketika keputusan ownership atau leader harus tunggal. Incarnation/epoch membantu menolak kabar stale ketika node kembali bergabung.
+
 Retry hanya aman untuk transient failure dan operasi idempotent, memakai exponential backoff, jitter, deadline, serta retry budget. Circuit breaker menghentikan call sementara ketika dependency gagal. Timeout, bulkhead, rate limit, load shedding, dan bounded queue melengkapi perlindungan dari cascading failure. Semua mekanisme harus mengikuti end-to-end latency budget; tumpukan retry per layer dapat melipatgandakan traffic.`,
     springBoot: `Implementasi praktis:
 - Spring Boot Actuator untuk liveness/readiness; Resilience4j untuk timeout, retry, circuit breaker, dan bulkhead.
 - Atur HTTP client connect/read deadline secara eksplisit.
 - Gunakan graceful degradation dan cached/stale fallback hanya jika secara bisnis benar.
 - Jalankan game day/chaos test untuk zone loss, dependency slowdown, dan partial outage.
-- Monitor SLI user-facing: success rate, tail latency, freshness, dan availability per critical journey.`,
+- Monitor SLI user-facing serta failure detector: success rate, tail latency, freshness, missed heartbeat, suspect duration, false eviction, dan membership convergence.`,
+
     comparison: `Trade-off utama:
 - Active-passive: consistency/operasi lebih sederhana; standby cost dan failover delay.
 - Active-active: kapasitas terpakai dan failover cepat; data conflict serta routing jauh lebih kompleks.
 - Retry: menyembuhkan transient error; memperparah overload jika tidak dibatasi.
 - Circuit breaker: membatasi cascading failure; threshold buruk dapat membuka terlalu cepat/lambat.
-- Deep health check: deteksi dependency; dapat mengeluarkan semua instance sekaligus saat shared dependency gagal.`,
+- Deep health check: deteksi dependency; dapat mengeluarkan semua instance sekaligus saat shared dependency gagal.
+- Heartbeat timeout pendek: deteksi cepat; false suspicion dan failover churn meningkat.
+- Gossip membership: scale dan penyebaran failure baik; convergence tidak instan dan tidak memberi total order.`,
+
     bestPractices: `Best practices:
 - Definisikan SLO, RTO, RPO, dan failure domain secara eksplisit.
 - Sediakan capacity headroom untuk kehilangan node atau zone.
 - Tempatkan retry hanya di layer yang memahami idempotency dan deadline.
 - Gunakan jitter serta retry budget; gabungkan dengan circuit breaker dan load shedding.
+- Perlakukan node sebagai suspect sebelum eviction; gunakan indirect evidence, hysteresis, incarnation/epoch, dan fencing saat ownership berpindah.
 - Uji failover berkala dan ukur actual recovery, bukan hanya diagram.`,
+
     pitfalls: `Red flags:
 - Active-active diklaim tanpa strategi data conflict atau split-brain prevention.
 - Semua exception di-retry tiga kali pada setiap layer.
 - Liveness gagal karena database down sehingga seluruh pod restart bersamaan.
+- Menganggap heartbeat timeout membuktikan node mati atau gossip menggantikan consensus.
 - Tidak ada capacity reserve saat satu zone hilang.
 - Circuit breaker dipakai sebagai pengganti timeout.`,
     rule: 'Reliability adalah kemampuan gagal secara terkendali, bukan janji bahwa komponen tidak akan gagal.',
@@ -44,7 +53,11 @@ deadline -> timeout -> bounded concurrency/bulkhead
 Health:
 - liveness: should this process restart?
 - readiness: should this instance receive traffic?
-- dependency telemetry: what is degraded?`,
+- dependency telemetry: what is degraded?
+
+Membership: probe -> suspect -> indirect probe -> confirm/restore
+Gossip disseminates membership; consensus/fencing controls ownership.`,
+
   },
   {
     id: 'C11',

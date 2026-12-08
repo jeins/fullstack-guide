@@ -968,6 +968,22 @@ code { white-space: pre; }
   background: rgba(245, 158, 11, 0.1);
 }
 
+.react-nav-question:hover,
+.react-nav-question.active {
+  border-color: rgba(96, 165, 250, 0.28);
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.react-nav-question > span { color: #7dd3fc; }
+
+.aws-nav-module:hover,
+.aws-nav-module.active {
+  border-color: rgba(255, 153, 0, 0.34);
+  background: rgba(255, 153, 0, 0.12);
+}
+
+.aws-nav-module > span { color: #ffb84d; }
+
 .java-nav-module > span {
   color: #fbbf24;
   font-size: 0.74rem;
@@ -1013,6 +1029,50 @@ code { white-space: pre; }
 .java-view-tabs button:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+}
+
+.react-view-tabs button:hover,
+.react-view-tabs button.active {
+  border-color: rgba(96, 165, 250, 0.32);
+  background: rgba(59, 130, 246, 0.14);
+  color: #bae6fd;
+}
+
+.aws-view-tabs button:hover,
+.aws-view-tabs button.active {
+  border-color: rgba(255, 153, 0, 0.36);
+  background: rgba(255, 153, 0, 0.14);
+  color: #ffd18a;
+}
+
+.aws-markdown blockquote { border-left-color: #ff9900; }
+.aws-markdown h3 { color: #ffd18a; }
+
+.aws-mermaid-diagram {
+  width: 100%;
+  margin: 16px 0 24px;
+  padding: 14px;
+  overflow-x: auto;
+  border: 1px solid rgba(255, 153, 0, 0.18);
+  border-radius: 16px;
+  background: #07101d;
+  -webkit-overflow-scrolling: touch;
+}
+
+.aws-mermaid-diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .aws-mermaid-diagram {
+    margin: 12px 0 18px;
+    padding: 10px;
+    border-radius: 14px;
+  }
 }
 
 .java-file-select {
@@ -1120,6 +1180,27 @@ code { white-space: pre; }
   vertical-align: top;
 }
 .java-markdown th { background: rgba(59, 130, 246, 0.1); color: #dbeafe; }
+
+.react-markdown img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 560px;
+  margin: 18px auto;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.react-markdown details {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
+  background: rgba(8, 15, 30, 0.44);
+}
+
+.react-markdown summary { cursor: pointer; color: #bae6fd; }
 
 .java-source-code { margin-top: 4px; }
 

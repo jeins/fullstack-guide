@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" role="img" aria-labelledby="title desc">
+  <title id="title">Arsitektur Spring Security 6</title>
+  <desc id="desc">Request melewati filter chain, authentication manager, provider, request authorization, controller, dan method security.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8z" fill="#94a3b8"/></marker>
+  </defs>
+  <rect width="980" height="470" fill="#0b1322"/>
+  <g fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M150 115H215"/><path d="M375 115H440"/><path d="M600 115H665"/><path d="M825 115H890"/>
+    <path d="M520 160V225"/><path d="M520 315V370"/><path d="M755 160V370"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#172033">
+    <rect x="25" y="75" width="125" height="80" rx="15" fill="#bfdbfe" stroke="#60a5fa"/>
+    <text x="87" y="108" font-size="17" font-weight="700">Request</text><text x="87" y="132" font-size="13">cookie / bearer</text>
+    <rect x="215" y="65" width="160" height="100" rx="15" fill="#c7d2fe" stroke="#818cf8"/>
+    <text x="295" y="103" font-size="17" font-weight="700">FilterChainProxy</text><text x="295" y="127" font-size="13">pilih security chain</text>
+    <rect x="440" y="65" width="160" height="100" rx="15" fill="#c7d2fe" stroke="#818cf8"/>
+    <text x="520" y="103" font-size="17" font-weight="700">Auth Filter</text><text x="520" y="127" font-size="13">buat Authentication</text>
+    <rect x="665" y="65" width="160" height="100" rx="15" fill="#fde68a" stroke="#f59e0b"/>
+    <text x="745" y="103" font-size="17" font-weight="700">Authorization</text><text x="745" y="127" font-size="13">request policy</text>
+    <rect x="890" y="75" width="65" height="80" rx="15" fill="#99f6e4" stroke="#2dd4bf"/>
+    <text x="922" y="108" font-size="15" font-weight="700">API</text><text x="922" y="131" font-size="12">route</text>
+    <rect x="390" y="225" width="260" height="90" rx="15" fill="#c7d2fe" stroke="#818cf8"/>
+    <text x="520" y="260" font-size="17" font-weight="700">AuthenticationManager</text><text x="520" y="284" font-size="13">pilih AuthenticationProvider</text>
+    <rect x="350" y="370" width="340" height="75" rx="15" fill="#99f6e4" stroke="#2dd4bf"/>
+    <text x="520" y="401" font-size="17" font-weight="700">Identity Source</text><text x="520" y="424" font-size="13">UserDetails · JwtDecoder · Introspection</text>
+    <rect x="675" y="370" width="160" height="75" rx="15" fill="#fecaca" stroke="#f87171"/>
+    <text x="755" y="400" font-size="17" font-weight="700">Method Security</text><text x="755" y="423" font-size="13">ownership · tenant</text>
+  </g>
+  <text x="490" y="458" text-anchor="middle" font-family="system-ui, sans-serif" fill="#a3adbd" font-size="13">Authentication membentuk identity · authorization mengevaluasi izin · domain rule tetap dijaga di service</text>
+</svg>

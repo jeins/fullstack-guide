@@ -50,6 +50,8 @@ Materi utama menggunakan field:
 
 Topik System Design Core dikelompokkan berdasarkan domain di `src/system-design-core/*.js`. `src/coreSystemDesignConcepts.js` hanya menjadi aggregator yang mempertahankan urutan ID. Mapping diagram berada di `src/coreSystemDesignDiagrams.js`.
 
+Section Java, React, dan AWS adalah reader dinamis. Java membaca sumber dari `JAVA_GUIDE_SOURCE`; React dari `REACT_GUIDE_SOURCE`; AWS dari `AWS_GUIDE_SOURCE`. Jangan menyalin corpus sumber ke bundle atau membuat ratusan page manual. Pertahankan endpoint read-only, validasi real path, lazy loading konten, dan atribusi lisensi di UI serta README.
+
 Saat menambahkan topik:
 
 1. Gunakan ID unik dan urutan yang konsisten.

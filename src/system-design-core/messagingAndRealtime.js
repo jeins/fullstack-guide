@@ -135,4 +135,52 @@ Client <-> WebSocket gateway
 
 Reconnect: snapshot(version=120) + events(after=120)`,
   },
+  {
+    id: 'C18',
+    title: 'Materialized Views & Batch Processing',
+    category: 'SYSTEM DESIGN CORE',
+    section: 'system-design-core',
+    tag: 'data-processing',
+    shortDesc: 'Memindahkan compute mahal dari request path melalui precomputation, incremental projection, dan batch yang dapat diulang.',
+    detail: `Materialized view atau derived read model menyimpan hasil compute agar read berulang—feed, dashboard, leaderboard, recommendation candidate, atau aggregate—tidak membangun ulang seluruh hasil pada setiap request. Ini bukan sekadar cache: derived view biasanya memiliki schema dan lifecycle sendiri, dibangun dari source of truth, serta harus dapat direbuild. Cache dapat ditempatkan di depan view untuk hot read, tetapi tidak menggantikan recovery pipeline.
+
+Full recomputation sederhana dan mudah diverifikasi, tetapi biaya serta freshness window membesar bersama data. Incremental projection memproses perubahan dari CDC/event log sehingga lebih fresh dan efisien, namun harus menangani duplicate, out-of-order event, delete/tombstone, schema evolution, dan checkpoint. Fan-out-on-write memprecompute feed saat event masuk; read cepat tetapi celebrity fan-out mahal. Fan-out-on-read menunda compute; write murah tetapi read berat. Hybrid biasanya memprecompute untuk user normal dan menangani high-fan-out entity saat read.
+
+Batch processing tepat untuk bounded dataset, backfill, reconciliation, report periodik, dan compute yang tidak membutuhkan hasil langsung. Queue worker cocok untuk task independen; stream processor untuk perubahan berkelanjutan; scheduler/orchestrator mengatur dependency batch. Batch bukan otomatis lebih reliable: job harus idempotent, partitionable, checkpointed, observable, dan aman di-retry. Freshness SLO, bukan label “realtime”, menentukan pilihan micro-batch, stream, atau scheduled batch.`,
+    springBoot: `Implementasi praktis:
+- Gunakan PostgreSQL materialized view untuk aggregate yang boleh di-refresh periodik; gunakan table projection + CDC untuk incremental update.
+- Spring Batch cocok untuk bounded job dengan chunk, checkpoint, restart, dan job metadata.
+- Event consumer memperbarui read model secara idempotent berdasarkan event ID/version.
+- Simpan watermark/checkpoint, source version, build version, dan last-success timestamp.
+- Monitor projection lag, batch duration, records/sec, retry/skip count, stale view age, checksum/count reconciliation, dan time-to-complete.`,
+    comparison: `Trade-off utama:
+- Compute on read: data paling fresh dan write sederhana; tail latency serta source load tinggi.
+- Precompute/materialize: read predictable; storage, write amplification, dan stale state bertambah.
+- Full refresh: correctness reasoning sederhana; compute/lock/window dapat mahal.
+- Incremental update: fresh dan efisien; duplicate, ordering, replay, dan repair lebih rumit.
+- Batch: throughput serta cost efficiency tinggi; hasil tertunda.
+- Stream: latency rendah; state, checkpoint, late event, dan operasi lebih kompleks.`,
+    bestPractices: `Best practices:
+- Nyatakan source of truth, derivation version, freshness SLO, dan rebuild procedure.
+- Buat projection/batch deterministik serta idempotent; raw input atau event log harus replayable bila diperlukan.
+- Publikasikan hasil full rebuild melalui version/alias swap, bukan menimpa view aktif secara parsial.
+- Gunakan reconciliation periodik untuk mendeteksi drift incremental.
+- Pisahkan acceptance, processing, dan visibility; expose status bila user menunggu pekerjaan panjang.`,
+    pitfalls: `Red flags:
+- Cache diperlakukan sebagai satu-satunya salinan hasil yang tidak dapat direbuild.
+- Precompute semua feed tanpa menghitung fan-out celebrity dan storage amplification.
+- Job retry mengulang side effect non-idempotent atau melewati record tanpa audit.
+- Pipeline incremental tidak punya backfill, tombstone, atau schema migration path.
+- “Realtime” dipilih tanpa freshness SLO dan menambah kompleksitas yang tidak memberi nilai bisnis.`,
+    rule: 'Precompute bila read berulang lebih mahal daripada menjaga derived state; semua derived state harus memiliki freshness contract dan rebuild path.',
+    code: `Source of truth -> outbox/CDC/event log -> projection workers
+                                      -> versioned read model -> cache -> API
+
+Recovery loop:
+1. checkpoint progress
+2. replay idempotently
+3. reconcile counts/checksums
+4. rebuild new version when logic changes
+5. validate, then atomically swap`,
+  },
 ];

@@ -15,4 +15,9 @@ export const coreSystemDesignDiagrams = {
   C14: { src: '/diagrams/messaging-backpressure.svg', caption: 'Queue, pub/sub, DLQ, dan backpressure mengendalikan aliran kerja asynchronous saat beban meningkat.' },
   C15: { src: '/diagrams/realtime-communication.svg', caption: 'Pilih polling, SSE, atau WebSocket berdasarkan arah komunikasi dan kebutuhan interaksi.' },
   C16: { src: '/diagrams/probabilistic-ai-retrieval.svg', caption: 'Bloom filter menghindari lookup sia-sia; RAG mengambil context relevan sebelum model menghasilkan jawaban.' },
+  C17: { src: '/diagrams/object-storage-integrity.svg', caption: 'Upload langsung tetap dikendalikan metadata state, checksum, dan reconciliation.' },
+  C18: { src: '/diagrams/materialized-batch.svg', caption: 'Event atau batch membangun read model versioned yang dapat direplay dan direkonsiliasi.' },
+  C19: { src: '/diagrams/graph-geospatial.svg', caption: 'Graph traversal dan spatial query memakai candidate selection sebelum evaluasi yang lebih mahal.' },
+  C20: { src: '/diagrams/production-incident-debugging.svg', caption: 'Ikuti user impact melalui critical path dan wait chain sampai penyebab serta amplifier dapat dibuktikan.' },
+  C21: { src: '/diagrams/production-incident-debugging.svg', caption: 'Hentikan amplification lebih dulu, perbaiki trigger, lalu drain dan rekonsiliasi backlog secara terkontrol.' },
 };

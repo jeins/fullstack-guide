@@ -11,6 +11,8 @@ Web app pembelajaran berbahasa Indonesia untuk memperkuat pemahaman API, backend
 - Navigasi drawer dan layout mobile-first untuk long-form reading.
 - Next-topic navigation dan estimasi waktu baca.
 - Kurikulum Java 21 dinamis yang membaca Markdown, source, dan test langsung dari folder materi lokal.
+- Kurikulum React dinamis yang membaca ratusan Q&A, gambar, dan latihan kode langsung dari repository lokal.
+- Kurikulum AWS SAA-C03 dinamis dengan mode lengkap, Fast Learn, Ultra Fast Learn, visualisasi Mermaid, quiz, dan materi tambahan.
 - Resume otomatis ke halaman terakhir melalui state JSON di server, dengan `localStorage` sebagai fallback browser.
 
 ## Teknologi
@@ -21,7 +23,7 @@ Web app pembelajaran berbahasa Indonesia untuk memperkuat pemahaman API, backend
 - Marked + DOMPurify
 - CSS native
 
-Materi utama disimpan sebagai data JavaScript dan aset SVG lokal. Section Java menggunakan middleware read-only milik Vite untuk membaca sumber lokal secara on-demand; tidak memerlukan database dan tidak menyalin seluruh corpus ke initial bundle.
+Materi utama disimpan sebagai data JavaScript dan aset SVG lokal. Section Java, React, dan AWS menggunakan middleware read-only milik Vite untuk membaca sumber lokal secara on-demand; tidak memerlukan database dan tidak menyalin seluruh corpus ke initial bundle.
 
 ## Menjalankan Project
 
@@ -49,6 +51,18 @@ Secara default, sumber section Java dibaca dari `/root/Claude-senior-java-engine
 
 ```bash
 JAVA_GUIDE_SOURCE=/path/to/Claude-senior-java-engineer npm run dev
+```
+
+Sumber section React secara default dibaca dari `/root/reactjs-interview-questions` dan dapat diubah dengan:
+
+```bash
+REACT_GUIDE_SOURCE=/path/to/reactjs-interview-questions npm run dev
+```
+
+Sumber section AWS secara default dibaca dari `/root/AWS-Certified-Solutions-Architect-Associate-SAA-C03` dan dapat diubah dengan:
+
+```bash
+AWS_GUIDE_SOURCE=/path/to/AWS-Certified-Solutions-Architect-Associate-SAA-C03 npm run dev
 ```
 
 State halaman terakhir secara default disimpan di `$XDG_STATE_HOME/api-guide/reading-state.json` (fallback: `/root/.local/state/api-guide/reading-state.json`). Lokasinya dapat diubah dengan `API_GUIDE_READING_STATE_FILE`. File ini merupakan runtime state dan tidak perlu dimasukkan ke Git.
@@ -86,13 +100,22 @@ api-guide/
 │   ├── App.jsx                      # UI, navigasi, dan materi utama
 │   ├── coreSystemDesignConcepts.js  # Aggregator materi System Design Core
 │   ├── coreSystemDesignDiagrams.js  # Mapping materi ke diagram
+│   ├── systemDesignDiagrams.js      # Mapping diagram studi kasus System Design
 │   ├── java/
 │   │   └── JavaGuide.jsx             # UI dan state reader Java dinamis
+│   ├── react/
+│   │   └── ReactGuide.jsx            # UI dan state reader React dinamis
+│   ├── aws/
+│   │   └── AwsGuide.jsx              # UI dan state reader AWS SAA-C03 dinamis
+│   ├── security/
+│   │   ├── springSecurityConcepts.js # Materi Spring Security modern
+│   │   └── securityDiagrams.js       # Mapping diagram security
 │   ├── system-design-core/           # Materi core, dikelompokkan per domain
 │   │   ├── deliveryAndRetrieval.js
 │   │   ├── distributedData.js
 │   │   ├── foundationsAndScale.js
 │   │   ├── messagingAndRealtime.js
+│   │   ├── productionIncidents.js
 │   │   └── reliabilityAndOperations.js
 │   ├── main.jsx                     # React entry point
 │   └── styles.css                   # Seluruh styling aplikasi
@@ -102,7 +125,7 @@ api-guide/
 └── vite.config.js
 ```
 
-`vite.config.js` membangun katalog Java otomatis dari folder bernomor `01-*` sampai `45-*` dan menyediakan endpoint read-only untuk file `.md` serta `.java`. Validasi real path mencegah akses ke file di luar sumber tersebut.
+`vite.config.js` membangun katalog Java otomatis dari folder bernomor `01-*` sampai `45-*`. File yang sama juga memetakan kategori dan Q&A React dari heading `README.md`, latihan JavaScript/TypeScript, serta gambar lokal. Katalog AWS dibangun otomatis dari modul `01-*` sampai `14-*` dan memetakan lima mode belajar beserta materi tambahan. Semua endpoint bersifat read-only untuk materi; validasi real path mencegah akses ke file di luar masing-masing sumber.
 
 ## Struktur Materi
 
@@ -168,12 +191,21 @@ Kemudian cek minimal:
 
 - Bahasa utama adalah Bahasa Indonesia.
 - Istilah teknis yang umum dipakai industri dapat tetap menggunakan Bahasa Inggris agar tidak ambigu.
+- Q&A React dipertahankan dalam Bahasa Inggris agar selaras dengan sumber dan konteks interview internasional; navigasi serta UI reader tetap berbahasa Indonesia.
 - Materi harus menjelaskan alasan, trade-off, failure mode, dan implikasi operasional.
 - Diagram dalam repository ini dibuat sebagai aset orisinal untuk project, bukan salinan langsung dari gambar referensi eksternal.
 
 ### Atribusi materi Java
 
 Materi pada section Java diadaptasi dari [Claude Senior Java Engineer](https://github.com/msorkhpar/Claude-senior-java-engineer) oleh `msorkhpar`, yang tersedia berdasarkan lisensi [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Atribusi yang sama ditampilkan di dalam reader Java.
+
+### Atribusi materi React
+
+Materi pada section React bersumber dari [React Interview Questions & Answers](https://github.com/sudheerj/reactjs-interview-questions) oleh Sudheer Jonna dan para kontributor, yang tersedia berdasarkan [MIT License](https://github.com/sudheerj/reactjs-interview-questions/blob/master/LICENSE). Atribusi juga ditampilkan di dalam reader React.
+
+### Atribusi materi AWS
+
+Materi pada section AWS bersumber dari [AWS Certified Solutions Architect Associate SAA-C03 Study Guide](https://github.com/ChathurangaVKD/AWS-Certified-Solutions-Architect-Associate-SAA-C03) oleh ChathurangaVKD dan para kontributor, yang tersedia berdasarkan [MIT License](https://github.com/ChathurangaVKD/AWS-Certified-Solutions-Architect-Associate-SAA-C03/blob/main/LICENSE). Atribusi juga ditampilkan di dalam reader AWS.
 
 ## Backup ke GitHub
 

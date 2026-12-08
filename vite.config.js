@@ -21,6 +21,14 @@ const javaSourceRoot = path.resolve(
   process.env.JAVA_GUIDE_SOURCE ?? '/root/Claude-senior-java-engineer',
 )
 
+const reactSourceRoot = path.resolve(
+  process.env.REACT_GUIDE_SOURCE ?? '/root/reactjs-interview-questions',
+)
+
+const awsSourceRoot = path.resolve(
+  process.env.AWS_GUIDE_SOURCE ?? '/root/AWS-Certified-Solutions-Architect-Associate-SAA-C03',
+)
+
 const readingStateFile = path.resolve(
   process.env.API_GUIDE_READING_STATE_FILE
     ?? path.join(process.env.XDG_STATE_HOME ?? '/root/.local/state', 'api-guide', 'reading-state.json'),
@@ -38,6 +46,36 @@ const javaCategories = [
   { id: 'patterns', title: 'Design Patterns', from: 36, to: 38 },
   { id: 'production', title: 'JVM & Production Java', from: 39, to: 45 },
 ]
+
+const reactCategoryMeta = {
+  'Core React': { id: 'core', title: 'Core React' },
+  'React Router': { id: 'router', title: 'React Router' },
+  'React Internationalization': { id: 'i18n', title: 'Internationalization' },
+  'React Testing': { id: 'testing', title: 'Testing' },
+  'React Redux': { id: 'redux', title: 'Redux & State Management' },
+  'React Native': { id: 'native', title: 'React Native' },
+  'React supported libraries & Integration': { id: 'integration', title: 'Libraries & Integration' },
+  Miscellaneous: { id: 'advanced', title: 'Advanced & Miscellaneous' },
+  'Modern React Features (React 18/19)': { id: 'modern', title: 'Modern React 18/19' },
+  'Old Q&A': { id: 'legacy', title: 'Legacy Q&A' },
+}
+
+const awsCategories = [
+  { id: 'foundations', title: 'Fondasi AWS', from: 1, to: 2 },
+  { id: 'infrastructure-data', title: 'Compute, Storage & Database', from: 3, to: 5 },
+  { id: 'network-security', title: 'Networking & Security', from: 6, to: 7 },
+  { id: 'operations', title: 'Integration, Monitoring & Migration', from: 8, to: 10 },
+  { id: 'architecture-cost', title: 'Analytics, Architecture & Cost', from: 11, to: 13 },
+  { id: 'exam-prep', title: 'Practice & Exam Prep', from: 14, to: 14 },
+]
+
+const awsPrimaryFiles = {
+  full: 'README.md',
+  fast: 'FAST-LEARN.md',
+  ultra: 'ULTRA-FAST-LEARN.md',
+  diagrams: 'DIAGRAMS.md',
+  quiz: 'PRACTICE-QUESTIONS.md',
+}
 
 function extractTitle(filePath, fallback) {
   if (!existsSync(filePath)) return fallback
@@ -112,12 +150,197 @@ function createJavaManifest() {
   }
 }
 
+function parseReactQuestions() {
+  const readmePath = path.join(reactSourceRoot, 'README.md')
+  if (!existsSync(readmePath)) throw new Error(`React guide source is unavailable: ${reactSourceRoot}`)
+
+  const lines = readFileSync(readmePath, 'utf8').split(/\r?\n/)
+  const questions = []
+  let section = null
+
+  lines.forEach((line, lineIndex) => {
+    const sectionMatch = line.match(/^##\s+(.+?)\s*$/)
+    if (sectionMatch) section = sectionMatch[1]
+
+    const questionMatch = line.match(/^\s*(\d+)\.\s+###\s+(.+?)\s*$/)
+    const category = section ? reactCategoryMeta[section] : null
+    if (!questionMatch || !category) return
+
+    questions.push({
+      id: `R${String(questions.length + 1).padStart(3, '0')}`,
+      number: Number(questionMatch[1]),
+      title: questionMatch[2].replace(/<[^>]+>/g, '').trim(),
+      categoryId: category.id,
+      startLine: lineIndex,
+    })
+  })
+
+  return { lines, questions }
+}
+
+function listReactExercises() {
+  const roots = [
+    path.join(reactSourceRoot, 'coding-exercise/src/exercises'),
+    path.join(reactSourceRoot, 'coding-hooks/src/hooks'),
+  ]
+  const allowed = /\.(?:js|jsx|ts|tsx)$/
+
+  return roots.flatMap((root) => {
+    if (!existsSync(root)) return []
+    return readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && allowed.test(entry.name) && !entry.parentPath.includes('__template__'))
+      .map((entry) => {
+        const absolutePath = path.join(entry.parentPath, entry.name)
+        const relativePath = path.relative(reactSourceRoot, absolutePath).split(path.sep).join('/')
+        return {
+          path: relativePath,
+          title: relativePath
+            .replace(/^coding-(?:exercise\/src\/exercises|hooks\/src\/hooks)\//, '')
+            .replace(/\.(?:js|jsx|ts|tsx)$/, '')
+            .replace(/[\/_-]+/g, ' '),
+        }
+      })
+  }).sort((left, right) => left.path.localeCompare(right.path, undefined, { numeric: true }))
+}
+
+function createReactManifest() {
+  const { questions } = parseReactQuestions()
+  const categories = Object.values(reactCategoryMeta).map((category) => ({
+    ...category,
+    questions: questions.filter((question) => question.categoryId === category.id).map((question) => question.id),
+  }))
+
+  return {
+    generatedAt: new Date().toISOString(),
+    source: {
+      title: 'React Interview Questions & Answers',
+      creator: 'Sudheer Jonna and contributors',
+      url: 'https://github.com/sudheerj/reactjs-interview-questions',
+      license: 'MIT License',
+      licenseUrl: 'https://github.com/sudheerj/reactjs-interview-questions/blob/master/LICENSE',
+    },
+    categories,
+    questions: questions.map(({ startLine, ...question }) => question),
+    exercises: listReactExercises(),
+  }
+}
+
+function createAwsManifest() {
+  if (!existsSync(awsSourceRoot)) {
+    throw new Error(`AWS guide source is unavailable: ${awsSourceRoot}`)
+  }
+
+  const modules = readdirSync(awsSourceRoot, { withFileTypes: true })
+    .filter((entry) => {
+      const number = Number(entry.name.slice(0, 2))
+      return entry.isDirectory() && /^\d{2}-/.test(entry.name) && number >= 1 && number <= 14
+    })
+    .map((entry) => {
+      const number = Number(entry.name.slice(0, 2))
+      const moduleRoot = path.join(awsSourceRoot, entry.name)
+      const category = awsCategories.find((item) => number >= item.from && number <= item.to)
+      const files = Object.fromEntries(
+        Object.entries(awsPrimaryFiles).map(([view, fileName]) => {
+          const relativePath = `${entry.name}/${fileName}`
+          return [view, existsSync(path.join(moduleRoot, fileName)) ? relativePath : null]
+        }),
+      )
+      const primaryNames = new Set(Object.values(awsPrimaryFiles))
+      const resources = readdirSync(moduleRoot)
+        .filter((name) => name.endsWith('.md') && !primaryNames.has(name))
+        .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }))
+        .map((name) => ({
+          path: `${entry.name}/${name}`,
+          title: extractTitle(path.join(moduleRoot, name), name.replace(/\.md$/, '').replace(/-/g, ' ')),
+        }))
+      const readablePaths = [...Object.values(files).filter(Boolean), ...resources.map((resource) => resource.path)]
+      const wordCount = readablePaths.reduce((total, relativePath) => (
+        total + readFileSync(path.join(awsSourceRoot, relativePath), 'utf8').trim().split(/\s+/).length
+      ), 0)
+      const rawTitle = extractTitle(path.join(moduleRoot, 'README.md'), entry.name.replace(/^\d{2}-/, ''))
+
+      return {
+        id: `A${String(number).padStart(2, '0')}`,
+        number,
+        slug: entry.name,
+        title: rawTitle.replace(/^Module\s+\d+:\s*/i, '').trim(),
+        categoryId: category?.id ?? 'other',
+        files,
+        resources,
+        wordCount,
+        readingMinutes: Math.max(1, Math.round(wordCount / 220)),
+      }
+    })
+    .sort((left, right) => left.number - right.number)
+
+  return {
+    generatedAt: new Date().toISOString(),
+    source: {
+      title: 'AWS Certified Solutions Architect Associate SAA-C03 Study Guide',
+      creator: 'ChathurangaVKD and contributors',
+      url: 'https://github.com/ChathurangaVKD/AWS-Certified-Solutions-Architect-Associate-SAA-C03',
+      license: 'MIT License',
+      licenseUrl: 'https://github.com/ChathurangaVKD/AWS-Certified-Solutions-Architect-Associate-SAA-C03/blob/main/LICENSE',
+    },
+    categories: awsCategories.map(({ from, to, ...category }) => ({
+      ...category,
+      modules: modules.filter((module) => module.categoryId === category.id).map((module) => module.id),
+    })),
+    modules,
+  }
+}
+
+function getReactQuestion(questionId) {
+  const { lines, questions } = parseReactQuestions()
+  const questionIndex = questions.findIndex((question) => question.id === questionId)
+  if (questionIndex < 0) return null
+
+  const question = questions[questionIndex]
+  const nextQuestion = questions[questionIndex + 1]
+  let endLine = nextQuestion?.startLine ?? lines.length
+  for (let index = question.startLine + 1; index < endLine; index += 1) {
+    if (/^##\s+/.test(lines[index])) {
+      endLine = index
+      break
+    }
+  }
+
+  const content = lines
+    .slice(question.startLine, endLine)
+    .map((line, index) => (index === 0 ? `# ${question.title}` : line.replace(/^ {1,4}/, '')))
+    .filter((line) => !/Back to Top/i.test(line))
+    .join('\n')
+    .trim()
+
+  return { question, content }
+}
+
+function resolveReactFile(relativePath, extensions) {
+  if (!relativePath || path.isAbsolute(relativePath) || !extensions.test(relativePath)) return null
+  if (!existsSync(reactSourceRoot)) return null
+  const candidate = path.resolve(reactSourceRoot, relativePath)
+  if (!existsSync(candidate) || !statSync(candidate).isFile()) return null
+  const realRoot = realpathSync(reactSourceRoot)
+  const realCandidate = realpathSync(candidate)
+  return realCandidate.startsWith(`${realRoot}${path.sep}`) ? realCandidate : null
+}
+
 function resolveJavaFile(relativePath) {
   if (!relativePath || path.isAbsolute(relativePath) || !/\.(md|java)$/.test(relativePath)) return null
   if (!existsSync(javaSourceRoot)) return null
   const candidate = path.resolve(javaSourceRoot, relativePath)
   if (!existsSync(candidate) || !statSync(candidate).isFile()) return null
   const realRoot = realpathSync(javaSourceRoot)
+  const realCandidate = realpathSync(candidate)
+  return realCandidate.startsWith(`${realRoot}${path.sep}`) ? realCandidate : null
+}
+
+function resolveAwsFile(relativePath) {
+  if (!relativePath || path.isAbsolute(relativePath) || !/\.md$/.test(relativePath)) return null
+  if (!existsSync(awsSourceRoot)) return null
+  const candidate = path.resolve(awsSourceRoot, relativePath)
+  if (!existsSync(candidate) || !statSync(candidate).isFile()) return null
+  const realRoot = realpathSync(awsSourceRoot)
   const realCandidate = realpathSync(candidate)
   return realCandidate.startsWith(`${realRoot}${path.sep}`) ? realCandidate : null
 }
@@ -146,12 +369,44 @@ function sanitizeReadingState(input) {
     if (moduleId) java = { moduleId, view, path: selectedPath }
   }
 
+  let react = null
+  if (input.react && typeof input.react === 'object' && !Array.isArray(input.react)) {
+    const questionId = typeof input.react.questionId === 'string' && /^R\d{3}$/.test(input.react.questionId)
+      ? input.react.questionId
+      : null
+    const view = ['lesson', 'exercise'].includes(input.react.view) ? input.react.view : 'lesson'
+    const selectedPath = typeof input.react.path === 'string'
+      && input.react.path.length <= 512
+      && !input.react.path.includes('\0')
+      ? input.react.path
+      : null
+    if (questionId) react = { questionId, view, path: selectedPath }
+  }
+
+  let aws = null
+  if (input.aws && typeof input.aws === 'object' && !Array.isArray(input.aws)) {
+    const moduleId = typeof input.aws.moduleId === 'string' && /^A\d{2}$/.test(input.aws.moduleId)
+      ? input.aws.moduleId
+      : null
+    const view = ['full', 'fast', 'ultra', 'diagrams', 'quiz', 'resource'].includes(input.aws.view)
+      ? input.aws.view
+      : 'full'
+    const selectedPath = typeof input.aws.path === 'string'
+      && input.aws.path.length <= 512
+      && !input.aws.path.includes('\0')
+      ? input.aws.path
+      : null
+    if (moduleId) aws = { moduleId, view, path: selectedPath }
+  }
+
   if (!sectionId) return null
   return {
-    version: 1,
+    version: 3,
     sectionId,
     topicId,
     java,
+    react,
+    aws,
     updatedAt: new Date().toISOString(),
   }
 }
@@ -210,7 +465,7 @@ function handleReadingState(request, response) {
   })
 }
 
-function javaGuidePlugin() {
+function localGuidePlugin() {
   const middleware = (request, response, next) => {
     const requestUrl = new URL(request.url, 'http://localhost')
     if (requestUrl.pathname === '/api/java-guide/manifest') {
@@ -236,6 +491,78 @@ function javaGuidePlugin() {
       response.end(readFileSync(filePath, 'utf8'))
       return
     }
+    if (requestUrl.pathname === '/api/react-guide/manifest') {
+      try {
+        response.setHeader('Content-Type', 'application/json; charset=utf-8')
+        response.setHeader('Cache-Control', 'no-store')
+        response.end(JSON.stringify(createReactManifest()))
+      } catch (error) {
+        response.statusCode = 503
+        response.end(JSON.stringify({ error: error.message }))
+      }
+      return
+    }
+    if (requestUrl.pathname === '/api/react-guide/question') {
+      const result = getReactQuestion(requestUrl.searchParams.get('id'))
+      if (!result) {
+        response.statusCode = 404
+        response.end('React guide question not found')
+        return
+      }
+      response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      response.setHeader('Cache-Control', 'no-store')
+      response.end(result.content)
+      return
+    }
+    if (requestUrl.pathname === '/api/react-guide/file') {
+      const filePath = resolveReactFile(requestUrl.searchParams.get('path'), /\.(?:js|jsx|ts|tsx)$/)
+      if (!filePath) {
+        response.statusCode = 404
+        response.end('React guide file not found')
+        return
+      }
+      response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      response.setHeader('Cache-Control', 'no-store')
+      response.end(readFileSync(filePath, 'utf8'))
+      return
+    }
+    if (requestUrl.pathname === '/api/react-guide/asset') {
+      const filePath = resolveReactFile(requestUrl.searchParams.get('path'), /\.(?:png|jpe?g|gif|svg|ico)$/i)
+      if (!filePath) {
+        response.statusCode = 404
+        response.end('React guide asset not found')
+        return
+      }
+      const extension = path.extname(filePath).toLowerCase()
+      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' }
+      response.setHeader('Content-Type', types[extension] ?? 'application/octet-stream')
+      response.setHeader('Cache-Control', 'public, max-age=3600')
+      response.end(readFileSync(filePath))
+      return
+    }
+    if (requestUrl.pathname === '/api/aws-guide/manifest') {
+      try {
+        response.setHeader('Content-Type', 'application/json; charset=utf-8')
+        response.setHeader('Cache-Control', 'no-store')
+        response.end(JSON.stringify(createAwsManifest()))
+      } catch (error) {
+        response.statusCode = 503
+        response.end(JSON.stringify({ error: error.message }))
+      }
+      return
+    }
+    if (requestUrl.pathname === '/api/aws-guide/file') {
+      const filePath = resolveAwsFile(requestUrl.searchParams.get('path'))
+      if (!filePath) {
+        response.statusCode = 404
+        response.end('AWS guide file not found')
+        return
+      }
+      response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      response.setHeader('Cache-Control', 'no-store')
+      response.end(readFileSync(filePath, 'utf8'))
+      return
+    }
     if (requestUrl.pathname === '/api/reading-state') {
       handleReadingState(request, response)
       return
@@ -244,7 +571,7 @@ function javaGuidePlugin() {
   }
 
   return {
-    name: 'local-java-guide',
+    name: 'local-learning-guides',
     configureServer(server) {
       server.middlewares.use(middleware)
     },
@@ -255,7 +582,7 @@ function javaGuidePlugin() {
 }
 
 export default defineConfig({
-  plugins: [react(), javaGuidePlugin()],
+  plugins: [react(), localGuidePlugin()],
   server: {
     host: '0.0.0.0',
     port: 1234,
