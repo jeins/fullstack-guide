@@ -1164,6 +1164,16 @@ code { white-space: pre; }
   background: #050b15;
 }
 .java-markdown pre code { padding: 0; background: transparent; color: #dbeafe; }
+.books-nav details { margin-bottom: 12px; }
+.books-nav summary { cursor: pointer; color: #dbeafe; font-weight: 700; padding: 8px; }
+.books-nav summary small { margin-left: 8px; color: #94a3b8; }
+.books-nav .nav-item { width: 100%; text-align: left; }
+.books-markdown img { display: block; max-width: 100%; height: auto; margin: 18px auto; }
+.books-markdown { overflow-wrap: anywhere; }
+.books-markdown pre, .books-markdown table { max-width: 100%; overflow-x: auto; }
+.books-interactive { display: block; width: 100%; height: min(78vh, 900px); min-height: 520px; border: 0; border-radius: 12px; background: white; }
+.books-article .java-module-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.books-article .java-module-nav button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .java-markdown table {
   width: 100%;
   display: block;

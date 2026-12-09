@@ -28,6 +28,49 @@ const reactSourceRoot = path.resolve(
 const awsSourceRoot = path.resolve(
   process.env.AWS_GUIDE_SOURCE ?? '/root/AWS-Certified-Solutions-Architect-Associate-SAA-C03',
 )
+const booksRoot = path.resolve('public/books')
+
+function createBooksManifest() {
+  if (!existsSync(booksRoot)) return { books: [] }
+  const books = readdirSync(booksRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^[a-z0-9][a-z0-9_-]*$/i.test(entry.name))
+    .map((entry) => {
+      const root = path.join(booksRoot, entry.name, 'output')
+      if (!existsSync(root) || !statSync(root).isDirectory()) return null
+      const chapters = readdirSync(root, { withFileTypes: true })
+        .filter((file) => file.isFile() && /^\d+-.+\.md$/i.test(file.name))
+        .map((file) => {
+          const filePath = path.join(root, file.name)
+          return {
+            path: file.name,
+            title: extractTitle(filePath, file.name.replace(/\.md$/i, '').replace(/[-_]/g, ' ')),
+            headings: readFileSync(filePath, 'utf8').match(/^#{1,3}\s+.+$/gm)?.join(' ') ?? '',
+          }
+        })
+        .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
+      return {
+        id: entry.name,
+        title: extractTitle(path.join(root, 'index.md'), entry.name),
+        hasIndex: existsSync(path.join(root, 'index.md')),
+        hasInteractive: existsSync(path.join(root, 'rangkuman-interaktif.html')),
+        chapters,
+      }
+    })
+    .filter(Boolean)
+  return { books }
+}
+
+function resolveBookFile(bookId, fileName) {
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(bookId ?? '')) return null
+  if (!/^(?:index\.md|\d+-.+\.md)$/i.test(fileName ?? '')) return null
+  const root = path.join(booksRoot, bookId, 'output')
+  if (!existsSync(root)) return null
+  const candidate = path.join(root, fileName)
+  if (!existsSync(candidate) || !statSync(candidate).isFile()) return null
+  const realRoot = realpathSync(root)
+  const realCandidate = realpathSync(candidate)
+  return path.dirname(realCandidate) === realRoot ? realCandidate : null
+}
 
 const readingStateFile = path.resolve(
   process.env.API_GUIDE_READING_STATE_FILE
@@ -399,6 +442,16 @@ function sanitizeReadingState(input) {
     if (moduleId) aws = { moduleId, view, path: selectedPath }
   }
 
+  let books = null
+  if (input.books && typeof input.books === 'object' && !Array.isArray(input.books)) {
+    const bookId = typeof input.books.bookId === 'string' && /^[a-z0-9][a-z0-9_-]*$/i.test(input.books.bookId)
+      ? input.books.bookId : null
+    const page = typeof input.books.page === 'string'
+      && /^(?:index\.md|rangkuman-interaktif\.html|\d+-.+\.md)$/i.test(input.books.page)
+      ? input.books.page : null
+    if (bookId && page) books = { bookId, page }
+  }
+
   if (!sectionId) return null
   return {
     version: 3,
@@ -407,6 +460,7 @@ function sanitizeReadingState(input) {
     java,
     react,
     aws,
+    books,
     updatedAt: new Date().toISOString(),
   }
 }
@@ -468,6 +522,24 @@ function handleReadingState(request, response) {
 function localGuidePlugin() {
   const middleware = (request, response, next) => {
     const requestUrl = new URL(request.url, 'http://localhost')
+    if (requestUrl.pathname === '/api/books/manifest') {
+      response.setHeader('Content-Type', 'application/json; charset=utf-8')
+      response.setHeader('Cache-Control', 'no-store')
+      response.end(JSON.stringify(createBooksManifest()))
+      return
+    }
+    if (requestUrl.pathname === '/api/books/file') {
+      const filePath = resolveBookFile(requestUrl.searchParams.get('book'), requestUrl.searchParams.get('path'))
+      if (!filePath) {
+        response.statusCode = 404
+        response.end('Materi buku tidak ditemukan')
+        return
+      }
+      response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      response.setHeader('Cache-Control', 'no-store')
+      response.end(readFileSync(filePath, 'utf8'))
+      return
+    }
     if (requestUrl.pathname === '/api/java-guide/manifest') {
       try {
         response.setHeader('Content-Type', 'application/json; charset=utf-8')

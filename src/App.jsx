@@ -15,6 +15,7 @@ import {
   Coffee,
   Atom,
   CloudCog,
+  BookOpen,
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import { coreSystemDesignDiagrams } from './coreSystemDesignDiagrams';
 import { JavaContent, JavaSidebar, useJavaGuide } from './java/JavaGuide';
 import { ReactContent, ReactSidebar, useReactGuide } from './react/ReactGuide';
 import { AwsContent, AwsSidebar, useAwsGuide } from './aws/AwsGuide';
+import { BooksContent, BooksSidebar, useBooksGuide } from './books/BooksGuide';
 import { springSecurityConcepts } from './security/springSecurityConcepts';
 import { securityDiagrams } from './security/securityDiagrams';
 import { systemDesignDiagrams } from './systemDesignDiagrams';
@@ -97,6 +99,13 @@ const learningSections = [
     description: 'Kurikulum persiapan AWS Solutions Architect Associate dengan mode lengkap, cepat, diagram, dan quiz.',
     icon: CloudCog,
     accent: 'amber',
+  },
+  {
+    id: 'books',
+    title: 'Books',
+    description: 'Catatan buku dan rangkuman interaktif.',
+    icon: BookOpen,
+    accent: 'cyan',
   },
 ];
 
@@ -1697,7 +1706,8 @@ const awsSectionEntry = {
   code: '',
 };
 
-const allConcepts = [...apiConcepts, ...springSecurityConcepts, ...coreSystemDesignConcepts, ...systemDesignSections, ...batch3SystemDesignSections, ...batch4SystemDesignSections, ...interviewSections, javaSectionEntry, reactSectionEntry, awsSectionEntry].map(enrichConcept);
+const booksSectionEntry = { id: 'B00', title: 'Books', category: 'BOOKS', section: 'books', tag: 'reading', shortDesc: '', detail: '', springBoot: '', comparison: '', bestPractices: '', pitfalls: '', rule: '', code: '' };
+const allConcepts = [...apiConcepts, ...springSecurityConcepts, ...coreSystemDesignConcepts, ...systemDesignSections, ...batch3SystemDesignSections, ...batch4SystemDesignSections, ...interviewSections, javaSectionEntry, reactSectionEntry, awsSectionEntry, booksSectionEntry].map(enrichConcept);
 
 const READING_STATE_URL = '/api/reading-state';
 const READING_STATE_STORAGE_KEY = 'senior-fullstack-guide:last-page';
@@ -1794,6 +1804,7 @@ export default function App() {
   const javaGuide = useJavaGuide();
   const reactGuide = useReactGuide();
   const awsGuide = useAwsGuide();
+  const booksGuide = useBooksGuide();
 
   useEffect(() => {
     let cancelled = false;
@@ -1816,7 +1827,7 @@ export default function App() {
     if (!term) return allConcepts;
 
     return allConcepts.filter((item) => {
-      if (item.section === 'java' || item.section === 'react' || item.section === 'aws') return true;
+      if (item.section === 'java' || item.section === 'react' || item.section === 'aws' || item.section === 'books') return true;
       const blob = [
         item.title,
         item.shortDesc,
@@ -1871,6 +1882,7 @@ export default function App() {
   const isJavaSection = selectedSectionId === 'java';
   const isReactSection = selectedSectionId === 'react';
   const isAwsSection = selectedSectionId === 'aws';
+  const isBooksSection = selectedSectionId === 'books';
 
   useEffect(() => {
     if (readingStateReady || pendingReadingState === undefined) return;
@@ -1900,6 +1912,11 @@ export default function App() {
       awsGuide.restoreState(pendingReadingState.aws);
       setSelectedSectionId('aws');
       setSelectedId(awsSectionEntry.id);
+    } else if (targetSection.id === 'books') {
+      if (!booksGuide.manifest) return;
+      booksGuide.restoreState(pendingReadingState.books);
+      setSelectedSectionId('books');
+      setSelectedId(booksSectionEntry.id);
     } else {
       const targetTopic = allConcepts.find(
         (item) => item.section === targetSection.id && item.id === pendingReadingState.topicId,
@@ -1908,13 +1925,14 @@ export default function App() {
       setSelectedId(targetTopic?.id ?? allConcepts.find((item) => item.section === targetSection.id)?.id ?? allConcepts[0].id);
     }
     setReadingStateReady(true);
-  }, [javaGuide.manifest, reactGuide.manifest, awsGuide.manifest, pendingReadingState, readingStateReady]);
+  }, [javaGuide.manifest, reactGuide.manifest, awsGuide.manifest, booksGuide.manifest, pendingReadingState, readingStateReady]);
 
   useEffect(() => {
     if (!readingStateReady) return undefined;
     const state = {
       sectionId: selectedSectionId,
-      topicId: isJavaSection || isReactSection || isAwsSection ? null : selected.id,
+      topicId: isJavaSection || isReactSection || isAwsSection || isBooksSection ? null : selected.id,
+      books: isBooksSection && booksGuide.book ? { bookId: booksGuide.book.id, page: booksGuide.page } : null,
       java: isJavaSection && javaGuide.selectedModule ? {
         moduleId: javaGuide.selectedModule.id,
         view: javaGuide.view,
@@ -1954,6 +1972,9 @@ export default function App() {
     isJavaSection,
     isReactSection,
     isAwsSection,
+    isBooksSection,
+    booksGuide.book?.id,
+    booksGuide.page,
     javaGuide.selectedModule?.id,
     javaGuide.view,
     javaGuide.selectedPaths,
@@ -2023,7 +2044,9 @@ export default function App() {
                           ? `${reactGuide.manifest?.questions.length ?? '…'} Q&A`
                           : section.id === 'aws'
                             ? `${awsGuide.manifest?.modules.length ?? '…'} modules`
-                          : `${itemsBySection[section.id].length} topics`}</small>
+                          : section.id === 'books'
+                            ? `${booksGuide.manifest?.books.length ?? '…'} buku`
+                            : `${itemsBySection[section.id].length} topics`}</small>
                     </span>
                   </button>
                 );
@@ -2040,6 +2063,8 @@ export default function App() {
                 <ReactSidebar guide={reactGuide} query={query} onNavigate={() => setSidebarOpen(false)} />
               ) : isAwsSection ? (
                 <AwsSidebar guide={awsGuide} query={query} onNavigate={() => setSidebarOpen(false)} />
+              ) : isBooksSection ? (
+                <BooksSidebar guide={booksGuide} query={query} onNavigate={() => setSidebarOpen(false)} />
               ) : activeSectionItems.map((item) => (
                 <button
                   key={item.id}
@@ -2053,7 +2078,7 @@ export default function App() {
                   <span className="nav-desc">{item.shortDesc}</span>
                 </button>
               ))}
-              {!isJavaSection && !isReactSection && !isAwsSection && !activeSectionItems.length && <div className="empty-mini">Tidak ada hasil untuk pencarian ini.</div>}
+              {!isJavaSection && !isReactSection && !isAwsSection && !isBooksSection && !activeSectionItems.length && <div className="empty-mini">Tidak ada hasil untuk pencarian ini.</div>}
             </div>
           </div>
         </aside>
@@ -2070,13 +2095,17 @@ export default function App() {
                   ? `${reactGuide.selectedQuestion?.id ?? 'React'} · ${reactGuide.selectedQuestion?.title ?? 'Memuat kurikulum'}`
                   : isAwsSection
                     ? `${awsGuide.selectedModule?.id ?? 'AWS'} · ${awsGuide.selectedModule?.title ?? 'Memuat kurikulum'}`
-                  : `${selected.id}. ${selected.title}`}</strong>
+                  : isBooksSection
+                    ? `${booksGuide.book?.title ?? 'Books'} · ${booksGuide.pages.find((item) => item.path === booksGuide.page)?.title ?? 'Memuat buku'}`
+                    : `${selected.id}. ${selected.title}`}</strong>
               <small>{isJavaSection
                 ? `${javaGuide.selectedModule?.lessons.length ?? 0} subtopik · Java 21`
                 : isReactSection
                   ? `${reactGuide.manifest?.questions.length ?? 0} Q&A · React 18/19`
                   : isAwsSection
                     ? `${awsGuide.selectedModule?.number ?? 0}/${awsGuide.manifest?.modules.length ?? 0} · AWS SAA-C03`
+                  : isBooksSection
+                    ? `${booksGuide.book?.chapters.length ?? 0} bab`
                   : `${selectedIndexInSection}/${activeSectionItems.length} · ~${readingTime} menit`}</small>
             </div>
           </div>
@@ -2087,6 +2116,8 @@ export default function App() {
               ? <ReactContent guide={reactGuide} />
               : isAwsSection
                 ? <AwsContent guide={awsGuide} />
+                : isBooksSection
+                  ? <BooksContent guide={booksGuide} />
                 : <>
           <section className="reading-strip card-lite">
             <div className="reading-stat">
