@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title" width="590" height="280" viewBox="0 0 590 280">
-  <title id="title">Abstractness and instability</title>
-  <rect width="100%" height="100%" rx="12" fill="#f3f7fa"/>
-  <g font-family="Arial, sans-serif" font-size="16" fill="#173346"><text x="22" y="28" font-weight="700">Abstractness (A)</text><path d="M90 50 V225 H460" fill="none" stroke="#36556c" stroke-width="2.5"/><path d="M90 50 L450 225" fill="none" stroke="#21746b" stroke-width="2.5"/><text x="68" y="56" font-weight="400">1</text><text x="68" y="229" font-weight="400">0</text><text x="446" y="248" font-weight="400">1</text><text x="298" y="269" font-weight="700">Instability (I)</text><path d="M180 181.25 V225 M90 181.25 H180" fill="none" stroke="#849baa" stroke-width="2.5" stroke-dasharray="5 4"/><circle cx="180" cy="181.25" r="6" fill="#ae4f15"/><text x="192" y="180" font-weight="400">Pricing</text><text x="99" y="212" font-weight="400">Zone of Pain</text><text x="302" y="77" font-weight="400">Zone of Uselessness</text><text x="285" y="140" font-weight="400">Main sequence</text></g>
-</svg>
