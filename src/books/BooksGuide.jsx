@@ -3,11 +3,20 @@ import { AlertTriangle, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react
 
 const manifestUrl = '/api/books/manifest';
 const fileUrl = (book, file) => `/api/books/file?book=${encodeURIComponent(book)}&path=${encodeURIComponent(file)}`;
+const interactivePage = 'rangkuman-interaktif.html';
+
+function getBookPages(book) {
+  return [
+    ...(book.indexPath ? [{ path: book.indexPath, title: 'Tentang buku' }] : []),
+    ...book.chapters,
+    ...(book.hasInteractive ? [{ path: interactivePage, title: 'Rangkuman interaktif' }] : []),
+  ];
+}
 
 export function useBooksGuide() {
   const [manifest, setManifest] = useState(null);
   const [bookId, setBookId] = useState(null);
-  const [page, setPage] = useState('index.md');
+  const [page, setPage] = useState(null);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,11 +43,7 @@ export function useBooksGuide() {
   }, []);
 
   const book = manifest?.books.find((item) => item.id === bookId) ?? manifest?.books[0] ?? null;
-  const pages = useMemo(() => book ? [
-    ...(book.hasIndex ? [{ path: 'index.md', title: 'Tentang buku' }] : []),
-    ...book.chapters,
-    ...(book.hasInteractive ? [{ path: 'rangkuman-interaktif.html', title: 'Rangkuman interaktif' }] : []),
-  ] : [], [book]);
+  const pages = useMemo(() => book ? getBookPages(book) : [], [book]);
   const activePage = pages.some((item) => item.path === page) ? page : pages[0]?.path;
 
   useEffect(() => {
@@ -66,16 +71,14 @@ export function useBooksGuide() {
 
   return {
     manifest, book, pages, page: activePage, content, loading, error,
-    selectBook: (id) => { setBookId(id); setPage('index.md'); },
+    selectBook: (id) => { setBookId(id); setPage(null); },
     setPage,
     restoreState: (state) => {
       const target = manifest?.books.find((item) => item.id === state?.bookId);
       if (!target) return;
-      const valid = state.page === 'index.md' && target.hasIndex
-        || state.page === 'rangkuman-interaktif.html' && target.hasInteractive
-        || target.chapters.some((chapter) => chapter.path === state.page);
+      const targetPages = getBookPages(target);
       setBookId(target.id);
-      setPage(valid ? state.page : target.hasIndex ? 'index.md' : target.chapters[0]?.path);
+      setPage(targetPages.some((item) => item.path === state.page) ? state.page : targetPages[0]?.path);
     },
   };
 }
@@ -85,11 +88,8 @@ export function BooksSidebar({ guide, query, onNavigate }) {
   const term = query.trim().toLowerCase();
   return <div className="books-nav">
     {guide.manifest.books.map((book) => {
-      const pages = [
-        ...(book.hasIndex ? [{ path: 'index.md', title: 'Tentang buku' }] : []),
-        ...book.chapters,
-        ...(book.hasInteractive ? [{ path: 'rangkuman-interaktif.html', title: 'Rangkuman interaktif' }] : []),
-      ].filter((item) => !term || `${book.title} ${item.title} ${item.headings ?? ''}`.toLowerCase().includes(term));
+      const pages = getBookPages(book)
+        .filter((item) => !term || `${book.title} ${item.title} ${item.headings ?? ''}`.toLowerCase().includes(term));
       if (!pages.length) return null;
       return <details key={book.id} open={guide.book?.id === book.id || Boolean(term)}>
         <summary>{book.title} <small>{book.chapters.length} bab</small></summary>
@@ -103,7 +103,7 @@ export function BooksSidebar({ guide, query, onNavigate }) {
   </div>;
 }
 
-function BookMarkdown({ source, book, onNavigate }) {
+function BookMarkdown({ source, outputUrl, pages, onNavigate }) {
   const [html, setHtml] = useState('');
   useEffect(() => {
     let active = true;
@@ -117,16 +117,17 @@ function BookMarkdown({ source, book, onNavigate }) {
   const handleClick = (event) => {
     const link = event.target.closest('a[href]');
     const href = link?.getAttribute('href');
-    if (!href || !/^\d+-.+\.md(?:#.*)?$/i.test(href)) return;
+    const target = href?.replace(/^\.\//, '').split('#')[0];
+    if (!pages.some((item) => item.path === target)) return;
     event.preventDefault();
-    onNavigate(href.split('#')[0]);
+    onNavigate(target);
   };
   return <div className="java-markdown books-markdown" onClick={handleClick}
     ref={(element) => {
       if (!element) return;
       element.querySelectorAll('img[src]').forEach((img) => {
         const src = img.getAttribute('src');
-        if (src && !/^(?:https?:|\/|data:)/i.test(src)) img.src = `/books/${encodeURIComponent(book)}/output/${src}`;
+        if (src && !/^(?:https?:|\/|data:)/i.test(src)) img.src = `${outputUrl}${src}`;
       });
     }} dangerouslySetInnerHTML={{ __html: html }} />;
 }
@@ -134,20 +135,20 @@ function BookMarkdown({ source, book, onNavigate }) {
 export function BooksContent({ guide }) {
   if (!guide.manifest || !guide.book) return <section className="card java-status">
     {guide.error ? <AlertTriangle size={20} /> : <BookOpen size={20} />}
-    {guide.error || 'Memuat buku…'}
+    {guide.error || (guide.manifest ? 'Belum ada buku.' : 'Memuat buku…')}
   </section>;
   const index = guide.pages.findIndex((item) => item.path === guide.page);
   const current = guide.pages[index];
   return <section className="card java-article books-article">
     <div className="meta"><span className="badge">Buku</span><span className="badge">{guide.book.title}</span></div>
     <h3>{current?.title}</h3>
-    {guide.page.endsWith('.html')
+    {guide.page === interactivePage
       ? <iframe className="books-interactive" title={`Rangkuman interaktif ${guide.book.title}`}
-          src={`/books/${encodeURIComponent(guide.book.id)}/output/rangkuman-interaktif.html`}
+          src={`${guide.book.outputUrl}${interactivePage}`}
           sandbox="allow-scripts" />
       : guide.loading ? <div className="java-status">Memuat materi…</div>
         : guide.error ? <div className="java-status error">{guide.error}</div>
-          : <BookMarkdown source={guide.content} book={guide.book.id} onNavigate={guide.setPage} />}
+          : <BookMarkdown source={guide.content} outputUrl={guide.book.outputUrl} pages={guide.pages} onNavigate={guide.setPage} />}
     <div className="java-module-nav">
       {guide.pages[index - 1] && <button onClick={() => guide.setPage(guide.pages[index - 1].path)}><ChevronLeft size={16} /> {guide.pages[index - 1].title}</button>}
       {guide.pages[index + 1] && <button onClick={() => guide.setPage(guide.pages[index + 1].path)}>{guide.pages[index + 1].title} <ChevronRight size={16} /></button>}

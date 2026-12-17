@@ -13,7 +13,7 @@ Web app pembelajaran berbahasa Indonesia untuk memperkuat pemahaman API, backend
 - Kurikulum Java 21 dinamis yang membaca Markdown, source, dan test langsung dari folder materi lokal.
 - Kurikulum React dinamis yang membaca ratusan Q&A, gambar, dan latihan kode langsung dari repository lokal.
 - Kurikulum AWS SAA-C03 dinamis dengan mode lengkap, Fast Learn, Ultra Fast Learn, visualisasi Mermaid, quiz, dan materi tambahan.
-- Reader buku dari `public/books/{book_name}/output` dengan informasi buku, chapter Markdown, dan rangkuman interaktif.
+- Reader buku dari repository AI-Book-Learning dengan informasi buku, bab Markdown, dan rangkuman interaktif.
 - Resume otomatis ke halaman terakhir melalui state JSON di server, dengan `localStorage` sebagai fallback browser.
 
 ## Teknologi
@@ -26,7 +26,7 @@ Web app pembelajaran berbahasa Indonesia untuk memperkuat pemahaman API, backend
 
 Materi utama disimpan sebagai data JavaScript dan aset SVG lokal. Section Java, React, dan AWS menggunakan middleware read-only milik Vite untuk membaca sumber lokal secara on-demand; tidak memerlukan database dan tidak menyalin seluruh corpus ke initial bundle.
 
-Track Books membaca setiap folder `public/books/{book_name}/output` secara otomatis. `index.md` berisi informasi buku, file chapter bernama dengan awalan angka seperti `01-chapter-01.md`, dan `rangkuman-interaktif.html` tersedia sebagai halaman interaktif. Gambar dan aset pendukung di folder output dapat dirujuk dari Markdown dengan path relatif. Materi Markdown dibaca saat halaman dipilih, sementara HTML interaktif ditampilkan dalam iframe.
+Track Books membaca setiap folder `public/books/AI-Book-Learning/books/<nama-buku>/output` dari checkout lokal [AI-Book-Learning](https://github.com/jeins/AI-Book-Learning). `README.md` berisi informasi buku, file bab diawali angka seperti `01-chapter-01.md`, dan `rangkuman-interaktif.html` tersedia sebagai halaman interaktif. Gambar di folder output dapat dirujuk dari Markdown dengan path relatif. Materi Markdown dibaca saat halaman dipilih, sementara HTML interaktif ditampilkan dalam iframe.
 
 ## Menjalankan Project
 
@@ -34,6 +34,12 @@ Track Books membaca setiap folder `public/books/{book_name}/output` secara otoma
 
 - Node.js 20.19+ atau 22.12+
 - npm
+
+Jika checkout buku belum tersedia, jalankan perintah berikut dari root project.
+
+```bash
+git clone https://github.com/jeins/AI-Book-Learning.git public/books/AI-Book-Learning
+```
 
 ### Development
 
